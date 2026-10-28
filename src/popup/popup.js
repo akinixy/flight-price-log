@@ -126,16 +126,27 @@
     return el("footer", "popup-footer", "数据仅保存在本机浏览器");
   }
 
-  function buildEmptyView() {
-    var view = el("div", "empty-view");
-    view.appendChild(el("p", "empty-state", EMPTY_TEXT));
-
-    var link = el("a", "empty-link", "前往携程航班列表");
+  // 空状态和列表底部共用的携程入口链接。
+  function buildCtripLink(className) {
+    var link = el("a", className, "前往携程航班列表");
     link.setAttribute("href", CTRIP_URL);
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener noreferrer");
-    view.appendChild(link);
+    return link;
+  }
+
+  function buildEmptyView() {
+    var view = el("div", "empty-view");
+    view.appendChild(el("p", "empty-state", EMPTY_TEXT));
+    view.appendChild(buildCtripLink("empty-link"));
     return view;
+  }
+
+  // 有记录时也保留进入携程列表页的入口，避免只能靠浏览器地址栏。
+  function buildListFooter() {
+    var box = el("div", "list-footer");
+    box.appendChild(buildCtripLink("list-link"));
+    return box;
   }
 
   function buildFlightRow(flight) {
@@ -426,6 +437,7 @@
         list.appendChild(buildRouteCard(entry.storageKey, entry.route, index));
       });
       app.appendChild(list);
+      app.appendChild(buildListFooter());
       app.appendChild(buildClearButton());
     }
 

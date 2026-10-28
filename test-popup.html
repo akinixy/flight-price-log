@@ -322,6 +322,18 @@
         );
       }
 
+      // 3b. 有记录时底部也提供携程入口。
+      var listLink = document.querySelector(".list-link");
+      check("有记录时存在携程入口", !!listLink);
+      check(
+        "有记录时携程入口指向携程首页",
+        !!listLink && listLink.getAttribute("href") === "https://flights.ctrip.com/"
+      );
+      check(
+        "有记录时携程入口文案",
+        !!listLink && textOf(listLink) === "前往携程航班列表"
+      );
+
       // 4. 展开明细。
       var expectedRouteAUrl =
         window.__testStore.ctripRoutes[window.__testRouteAKey].url;

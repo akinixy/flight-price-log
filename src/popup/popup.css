@@ -288,6 +288,16 @@ body {
   font-size: 12px;
 }
 
+/* 有记录时底部的携程入口，样式与空状态链接保持一致。 */
+.list-footer {
+  padding: 4px 14px 10px;
+  text-align: center;
+}
+
+.list-link {
+  font-size: 12px;
+}
+
 .error-state {
   margin: 16px 14px;
   padding: 12px;
