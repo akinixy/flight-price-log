@@ -1,5 +1,6 @@
 node_modules/
 .preview-*.png
 test/.preview-*.png
+preview-popup.html
 Thumbs.db
 .DS_Store
