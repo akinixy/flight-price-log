@@ -384,6 +384,58 @@
           !!flightList &&
             flightList.scrollWidth <= flightList.clientWidth + 1
         );
+
+        function firstCodes(count) {
+          var nodes = details ? details.querySelectorAll(".flight-code") : [];
+          return Array.prototype.slice
+            .call(nodes, 0, count)
+            .map(function (node) { return textOf(node); });
+        }
+
+        var sortButtons = details
+          ? details.querySelectorAll(".sort-button")
+          : [];
+        check(
+          "排序选项为价格/用时/起飞",
+          JSON.stringify(
+            Array.prototype.map.call(sortButtons, function (button) {
+              return textOf(button);
+            })
+          ) === JSON.stringify(["价格", "用时", "起飞"])
+        );
+        check(
+          "默认按价格排序",
+          !!details &&
+            details
+              .querySelector('.sort-button[data-sort="price"]')
+              .getAttribute("aria-pressed") === "true"
+        );
+        check("默认第一行为最低价航班", firstCodes(1)[0] === "FM9366/FM9071");
+
+        details
+          .querySelector('.sort-button[data-sort="duration"]')
+          .click();
+        await nextTick();
+        check(
+          "按用时排序：最短的三班在前",
+          JSON.stringify(firstCodes(3)) ===
+            JSON.stringify(["CA1111", "CA2222", "HU5555"])
+        );
+
+        details
+          .querySelector('.sort-button[data-sort="depart"]')
+          .click();
+        await nextTick();
+        check(
+          "按起飞排序：最早的三班在前",
+          JSON.stringify(firstCodes(3)) ===
+            JSON.stringify(["CA1111", "CA2222", "MU2453"])
+        );
+
+        details.querySelector('.sort-button[data-sort="price"]').click();
+        await nextTick();
+        check("切回价格排序", firstCodes(1)[0] === "FM9366/FM9071");
+
         var showAll = details
           ? details.querySelector('[data-action="show-all-flights"]')
           : null;

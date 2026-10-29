@@ -267,6 +267,47 @@ body {
   margin-top: 8px;
 }
 
+.flight-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.flight-sort-label {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.sort-button {
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 10px;
+  color: var(--muted);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.sort-button:hover {
+  color: var(--text);
+  border-color: #cbd5e1;
+}
+
+.sort-button.is-active {
+  font-weight: 600;
+  color: var(--blue);
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.sort-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
 .flight-list {
   margin: 0;
   padding: 0;

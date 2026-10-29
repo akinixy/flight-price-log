@@ -73,3 +73,15 @@ test("formatDuration 处理未标注跨天和无效输入", () => {
   assert.equal(CtripFormat.formatDuration("25:00", "10:00"), "—");
   assert.equal(CtripFormat.formatDuration(undefined, null), "—");
 });
+
+test("clockMinutes 与 durationMinutes 用于排序", () => {
+  assert.equal(CtripFormat.clockMinutes("06:00"), 360);
+  assert.equal(CtripFormat.clockMinutes("20:25"), 1225);
+  assert.equal(CtripFormat.clockMinutes("—"), Infinity);
+
+  assert.equal(CtripFormat.durationMinutes("20:25", "10:35+1"), 850);
+  assert.equal(CtripFormat.durationMinutes("08:00", "10:30"), 150);
+  assert.equal(CtripFormat.durationMinutes("23:30", "01:10"), 100);
+  assert.equal(CtripFormat.durationMinutes("10:00", "10:00"), Infinity);
+  assert.equal(CtripFormat.durationMinutes("—", "10:00"), Infinity);
+});

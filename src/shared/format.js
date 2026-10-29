@@ -102,6 +102,23 @@
     return hours + "小时" + minutes + "分";
   }
 
+  // 排序用的分钟数；无法解析时返回 Infinity，保证排在最后。
+  function clockMinutes(value) {
+    var minutes = parseClock(value);
+    return minutes === null ? Infinity : minutes;
+  }
+
+  function durationMinutes(departTime, arriveTime) {
+    var depart = parseClock(departTime);
+    var arrive = parseClock(arriveTime);
+    if (depart === null || arrive === null) return Infinity;
+
+    var diff = arrive - depart;
+    if (diff === 0) return Infinity;
+    if (diff < 0) diff += 1440;
+    return diff;
+  }
+
   return {
     formatPrice: formatPrice,
     formatDateLabel: formatDateLabel,
@@ -109,5 +126,7 @@
     formatCabin: formatCabin,
     formatDelta: formatDelta,
     formatDuration: formatDuration,
+    clockMinutes: clockMinutes,
+    durationMinutes: durationMinutes,
   };
 });

@@ -4,6 +4,11 @@
   var ROUTES_KEY = "ctripRoutes";
   var CONFIRM_RESET_MS = 3000;
   var FLIGHT_LIMIT = 10;
+  var SORT_MODES = [
+    { key: "price", label: "价格" },
+    { key: "duration", label: "用时" },
+    { key: "depart", label: "起飞" },
+  ];
   var EMPTY_TEXT = "打开携程航班列表页后，这里会自动出现价格记录";
   var CTRIP_URL = "https://flights.ctrip.com/";
 
@@ -204,13 +209,39 @@
     var allFlights =
       latest && Array.isArray(latest.flights) ? latest.flights : [];
     var expanded = false;
+    var sortMode = "price";
     var toggle = null;
+    var sortButtons = {};
+
+    function compareFlights(a, b) {
+      if (sortMode === "duration") {
+        var da = CtripFormat.durationMinutes(a.departTime, a.arriveTime);
+        var db = CtripFormat.durationMinutes(b.departTime, b.arriveTime);
+        if (da !== db) return da - db;
+      } else if (sortMode === "depart") {
+        var ta = CtripFormat.clockMinutes(a.departTime);
+        var tb = CtripFormat.clockMinutes(b.departTime);
+        if (ta !== tb) return ta - tb;
+      }
+
+      var pa = isFiniteNumber(a.price) ? a.price : Infinity;
+      var pb = isFiniteNumber(b.price) ? b.price : Infinity;
+      if (pa !== pb) return pa - pb;
+
+      var xa = CtripFormat.clockMinutes(a.departTime);
+      var xb = CtripFormat.clockMinutes(b.departTime);
+      if (xa !== xb) return xa - xb;
+      return String(a.no || "").localeCompare(String(b.no || ""));
+    }
+
+    function sortedFlights() {
+      return allFlights.slice().sort(compareFlights);
+    }
 
     function renderRows() {
       list.textContent = "";
-      var visible = expanded
-        ? allFlights
-        : allFlights.slice(0, FLIGHT_LIMIT);
+      var sorted = sortedFlights();
+      var visible = expanded ? sorted : sorted.slice(0, FLIGHT_LIMIT);
 
       if (visible.length === 0) {
         list.appendChild(el("li", "flight-empty", "暂无航班明细"));
@@ -220,6 +251,37 @@
       visible.forEach(function (flight) {
         list.appendChild(buildFlightRow(flight));
       });
+    }
+
+    function setSort(mode) {
+      sortMode = mode;
+      Object.keys(sortButtons).forEach(function (key) {
+        var active = key === sortMode;
+        sortButtons[key].classList.toggle("is-active", active);
+        sortButtons[key].setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      renderRows();
+    }
+
+    if (allFlights.length > 1) {
+      var sortBar = el("div", "flight-sort");
+      sortBar.appendChild(el("span", "flight-sort-label", "排序"));
+      SORT_MODES.forEach(function (mode) {
+        var button = el("button", "sort-button", mode.label);
+        button.type = "button";
+        button.setAttribute("data-sort", mode.key);
+        button.setAttribute(
+          "aria-pressed",
+          mode.key === sortMode ? "true" : "false"
+        );
+        if (mode.key === sortMode) button.classList.add("is-active");
+        button.addEventListener("click", function () {
+          setSort(mode.key);
+        });
+        sortButtons[mode.key] = button;
+        sortBar.appendChild(button);
+      });
+      wrap.appendChild(sortBar);
     }
 
     if (allFlights.length > FLIGHT_LIMIT) {
