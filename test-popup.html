@@ -361,10 +361,8 @@
           ? details.querySelector(".details-title")
           : null;
         check(
-          "明细标题包含航班明细与采集时间",
-          !!detailsTitle &&
-            textOf(detailsTitle).indexOf("航班明细 · ") === 0 &&
-            textOf(detailsTitle).indexOf("月") !== -1
+          "明细标题为「航班明细」",
+          !!detailsTitle && textOf(detailsTitle) === "航班明细"
         );
         var rows = details
           ? details.querySelectorAll(".flight-row")
