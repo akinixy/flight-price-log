@@ -150,6 +150,22 @@
       return svg;
     }
 
+    // 只有一个数据点画不出趋势：用一行紧凑提示代替空白图表和坐标轴。
+    if (list.length === 1) {
+      var single = createSvg(width, 40);
+      single.setAttribute("class", "ctrip-line-chart");
+      var singleHint = createNode("text", {
+        x: roundCoord(width / 2),
+        y: "24",
+        "text-anchor": "middle",
+        "font-size": "11",
+        fill: COLORS.label,
+      });
+      singleHint.textContent = "仅 1 条记录，多打开几次页面后显示趋势";
+      single.appendChild(singleHint);
+      return single;
+    }
+
     var prices = getPriceRange(list);
     var times = getTimeRange(list);
     var flat = prices.min === prices.max;
@@ -247,18 +263,6 @@
           fill: COLORS.point,
         })
       );
-    }
-
-    if (list.length === 1) {
-      var hint = createNode("text", {
-        x: roundCoord(left + plotWidth / 2),
-        y: roundCoord(top + plotHeight / 2 + 28),
-        "text-anchor": "middle",
-        "font-size": "11",
-        fill: COLORS.label,
-      });
-      hint.textContent = "仅 1 条记录，多打开几次页面后显示趋势";
-      svg.appendChild(hint);
     }
 
     var firstLabel = formatDate(times.min);

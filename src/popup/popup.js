@@ -76,7 +76,7 @@
 
   function deltaText(route, latest) {
     var history = getHistory(route);
-    if (history.length < 2) return "";
+    if (history.length < 2) return "首次记录";
     var previous = history[history.length - 2];
     if (
       !previous ||
@@ -119,6 +119,8 @@
     var header = el("header", "popup-header");
     var title = el("h1", "popup-title", "航班价格趋势");
     header.appendChild(title);
+    // 通用入口放在头部常驻，有记录时不用滚到列表底部才能找到。
+    header.appendChild(buildCtripLink("header-link"));
     return header;
   }
 
@@ -126,7 +128,7 @@
     return el("footer", "popup-footer", "数据仅保存在本机浏览器");
   }
 
-  // 空状态和列表底部共用的携程入口链接。
+  // 空状态使用的携程入口链接。
   function buildCtripLink(className) {
     var link = el("a", className, "前往携程航班列表");
     link.setAttribute("href", CTRIP_URL);
@@ -142,17 +144,18 @@
     return view;
   }
 
-  // 有记录时也保留进入携程列表页的入口，避免只能靠浏览器地址栏。
-  function buildListFooter() {
-    var box = el("div", "list-footer");
-    box.appendChild(buildCtripLink("list-link"));
-    return box;
-  }
-
   function buildFlightRow(flight) {
     var data = flight && typeof flight === "object" ? flight : {};
     var row = el("tr");
-    row.appendChild(el("td", "flight-no", safeText(data.no)));
+
+    var noCell = el("td", "flight-no");
+    noCell.appendChild(el("span", "flight-code", safeText(data.no)));
+    var airline = safeText(data.airline);
+    if (airline !== "—") {
+      noCell.appendChild(el("span", "flight-airline", airline));
+    }
+    row.appendChild(noCell);
+
     row.appendChild(
       el(
         "td",
@@ -238,7 +241,7 @@
     details.appendChild(chart);
 
     var linkRow = el("div", "link-row");
-    var link = el("a", "ctrip-link", "打开携程页面");
+    var link = el("a", "ctrip-link", "打开本航线页面");
     link.setAttribute("href", typeof route.url === "string" ? route.url : CTRIP_URL);
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener noreferrer");
@@ -288,7 +291,7 @@
     actions.appendChild(sparkline);
 
     var detailsId = "route-details-" + index;
-    var expandButton = el("button", "button button-expand", "展开趋势");
+    var expandButton = el("button", "button button-expand", "展开详情");
     expandButton.setAttribute("type", "button");
     expandButton.setAttribute("data-action", "expand");
     expandButton.setAttribute("aria-expanded", "false");
@@ -309,7 +312,7 @@
       var willShow = details.hidden;
       details.hidden = !willShow;
       expandButton.setAttribute("aria-expanded", willShow ? "true" : "false");
-      expandButton.textContent = willShow ? "收起趋势" : "展开趋势";
+      expandButton.textContent = willShow ? "收起详情" : "展开详情";
     });
     card.appendChild(details);
 
@@ -437,7 +440,6 @@
         list.appendChild(buildRouteCard(entry.storageKey, entry.route, index));
       });
       app.appendChild(list);
-      app.appendChild(buildListFooter());
       app.appendChild(buildClearButton());
     }
 

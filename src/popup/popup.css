@@ -39,9 +39,24 @@ body {
   position: sticky;
   top: 0;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 12px 14px 10px;
   background: #fff;
   border-bottom: 1px solid var(--border);
+}
+
+.header-link {
+  font-size: 11px;
+  color: #2563eb;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-link:hover {
+  text-decoration: underline;
 }
 
 .popup-title {
@@ -211,6 +226,25 @@ body {
   border-collapse: collapse;
 }
 
+.flight-code {
+  display: block;
+  white-space: nowrap;
+}
+
+.flight-airline {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.flight-time,
+.flight-transfers,
+.flight-price {
+  white-space: nowrap;
+}
+
 .flight-table th,
 .flight-table td {
   padding: 4px;
@@ -285,16 +319,6 @@ body {
 }
 
 .empty-link {
-  font-size: 12px;
-}
-
-/* 有记录时底部的携程入口，样式与空状态链接保持一致。 */
-.list-footer {
-  padding: 4px 14px 10px;
-  text-align: center;
-}
-
-.list-link {
   font-size: 12px;
 }
 

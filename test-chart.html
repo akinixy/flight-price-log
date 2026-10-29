@@ -87,6 +87,16 @@
       !!singleChart &&
         singleChart.textContent.indexOf("仅 1 条记录") !== -1
     );
+    check(
+      "单点图表使用紧凑高度",
+      !!singleChart && Number(singleChart.getAttribute("height")) <= 48
+    );
+    check(
+      "单点图表不绘制坐标轴和圆点",
+      !!singleChart &&
+        !singleChart.querySelector("polyline") &&
+        !singleChart.querySelector("circle")
+    );
 
     // 用例 2：3 个点，1 条折线、3 个圆点，序列化无 NaN / Infinity。
     var three = [

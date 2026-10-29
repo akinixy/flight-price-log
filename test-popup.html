@@ -314,6 +314,13 @@
       check("较上次文案包含「较上次」", deltaText.indexOf("较上次") !== -1);
       check("较上次文案包含「+¥40」", deltaText.indexOf("+¥40") !== -1);
 
+      // 第二张卡片只有 1 个历史点，应显示「首次记录」。
+      var secondCard = cards[1] || null;
+      var secondDelta = secondCard
+        ? textOf(secondCard.querySelector(".delta"))
+        : "";
+      check("单点记录显示「首次记录」", secondDelta === "首次记录");
+
       // 3. 每张卡片有 sparkline SVG。
       for (var i = 0; i < cards.length; i += 1) {
         check(
@@ -322,16 +329,17 @@
         );
       }
 
-      // 3b. 有记录时底部也提供携程入口。
-      var listLink = document.querySelector(".list-link");
-      check("有记录时存在携程入口", !!listLink);
+      // 3b. 有记录时头部也提供携程入口。
+      var headerLink = document.querySelector(".popup-header .header-link");
+      check("有记录时头部存在携程入口", !!headerLink);
       check(
-        "有记录时携程入口指向携程首页",
-        !!listLink && listLink.getAttribute("href") === "https://flights.ctrip.com/"
+        "头部携程入口指向携程首页",
+        !!headerLink &&
+          headerLink.getAttribute("href") === "https://flights.ctrip.com/"
       );
       check(
-        "有记录时携程入口文案",
-        !!listLink && textOf(listLink) === "前往携程航班列表"
+        "头部携程入口文案",
+        !!headerLink && textOf(headerLink) === "前往携程航班列表"
       );
 
       // 4. 展开明细。
@@ -339,8 +347,10 @@
         window.__testStore.ctripRoutes[window.__testRouteAKey].url;
       var expand = document.querySelector('[data-action="expand"]');
       check("存在展开按钮", !!expand);
+      check("展开按钮初始文案为「展开详情」", !!expand && textOf(expand) === "展开详情");
       if (expand) {
         expand.click();
+        check("展开后按钮文案为「收起详情」", textOf(expand) === "收起详情");
         var expandedCard = expand.closest(".route-card");
         var details = expandedCard
           ? expandedCard.querySelector(".details")
@@ -351,6 +361,11 @@
           ? details.querySelectorAll(".flight-table tbody tr")
           : [];
         check("航班表展开后为 10 行", rows.length === 10);
+        var firstRow = rows.length ? rows[0] : null;
+        check(
+          "航班行显示航司名",
+          !!firstRow && textOf(firstRow).indexOf("上海航空") !== -1
+        );
         var showAll = details
           ? details.querySelector('[data-action="show-all-flights"]')
           : null;
@@ -372,9 +387,13 @@
         }
         var ctripLink = details ? details.querySelector(".ctrip-link") : null;
         check(
-          "携程链接指向航线 A",
+          "航线链接指向航线 A",
           !!ctripLink &&
             ctripLink.getAttribute("href") === expectedRouteAUrl
+        );
+        check(
+          "航线链接文案为「打开本航线页面」",
+          !!ctripLink && textOf(ctripLink) === "打开本航线页面"
         );
       }
 
