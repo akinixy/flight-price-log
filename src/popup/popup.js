@@ -162,72 +162,63 @@
 
   function buildFlightRow(flight) {
     var data = flight && typeof flight === "object" ? flight : {};
-    var row = el("tr");
+    var row = el("li", "flight-row");
 
-    var noCell = el("td", "flight-no");
-    noCell.appendChild(el("span", "flight-code", safeText(data.no)));
+    var main = el("div", "flight-main");
+    main.appendChild(el("span", "flight-code", safeText(data.no)));
+    main.appendChild(
+      el(
+        "span",
+        "flight-time",
+        safeText(data.departTime) + " → " + safeText(data.arriveTime)
+      )
+    );
+    row.appendChild(main);
+
+    var sub = el("div", "flight-sub");
     var subParts = [];
     var airline = safeText(data.airline);
     if (airline !== "—") subParts.push(airline);
     subParts.push(transfersLabel(data.transfers));
-    noCell.appendChild(el("span", "flight-sub", subParts.join(" · ")));
-    row.appendChild(noCell);
+    sub.appendChild(el("span", "flight-meta", subParts.join(" · ")));
 
-    row.appendChild(
+    var right = el("span", "flight-right");
+    right.appendChild(
       el(
-        "td",
-        "flight-time",
-        safeText(data.departTime) + "–" + safeText(data.arriveTime)
-      )
-    );
-    row.appendChild(
-      el(
-        "td",
+        "span",
         "flight-duration",
         CtripFormat.formatDuration(data.departTime, data.arriveTime)
       )
     );
-    row.appendChild(el("td", "flight-price", formatPrice(data.price)));
+    right.appendChild(el("span", "flight-price", formatPrice(data.price)));
+    sub.appendChild(right);
+    row.appendChild(sub);
+
     return row;
   }
 
   function buildFlightTable(latest) {
-    var wrap = el("div", "flight-table-wrap");
-    var table = el("table", "flight-table");
+    var wrap = el("div", "flight-list-wrap");
+    var list = el("ul", "flight-list");
 
-    var thead = el("thead");
-    var headRow = el("tr");
-    ["航班", "时间", "总用时", "价格"].forEach(function (label) {
-      var th = el("th", null, label);
-      th.setAttribute("scope", "col");
-      headRow.appendChild(th);
-    });
-    thead.appendChild(headRow);
-    table.appendChild(thead);
-
-    var tbody = el("tbody");
     var allFlights =
       latest && Array.isArray(latest.flights) ? latest.flights : [];
     var expanded = false;
     var toggle = null;
 
     function renderRows() {
-      tbody.textContent = "";
+      list.textContent = "";
       var visible = expanded
         ? allFlights
         : allFlights.slice(0, FLIGHT_LIMIT);
 
       if (visible.length === 0) {
-        var emptyRow = el("tr");
-        var emptyCell = el("td", "table-empty", "暂无航班明细");
-        emptyCell.setAttribute("colspan", "4");
-        emptyRow.appendChild(emptyCell);
-        tbody.appendChild(emptyRow);
+        list.appendChild(el("li", "flight-empty", "暂无航班明细"));
         return;
       }
 
       visible.forEach(function (flight) {
-        tbody.appendChild(buildFlightRow(flight));
+        list.appendChild(buildFlightRow(flight));
       });
     }
 
@@ -246,8 +237,7 @@
     }
 
     renderRows();
-    table.appendChild(tbody);
-    wrap.appendChild(table);
+    wrap.appendChild(list);
     if (toggle) wrap.appendChild(toggle);
     return wrap;
   }

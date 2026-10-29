@@ -358,31 +358,31 @@
         check("展开后明细可见", !!details && details.hidden === false);
         check("明细包含折线图 SVG", !!details && !!details.querySelector("svg"));
         var rows = details
-          ? details.querySelectorAll(".flight-table tbody tr")
+          ? details.querySelectorAll(".flight-row")
           : [];
-        check("航班表展开后为 10 行", rows.length === 10);
+        check("航班明细展开后为 10 行", rows.length === 10);
         var firstRow = rows.length ? rows[0] : null;
         check(
           "航班行显示航司名",
           !!firstRow && textOf(firstRow).indexOf("上海航空") !== -1
         );
         check(
-          "中转信息合并在航班列",
+          "中转信息合并在航班行",
           !!firstRow && textOf(firstRow).indexOf("1次中转") !== -1
         );
         check(
           "航班行显示总用时",
           !!firstRow && textOf(firstRow).indexOf("14小时10分") !== -1
         );
-        var headers = details
-          ? Array.prototype.map.call(
-              details.querySelectorAll(".flight-table thead th"),
-              function (th) { return textOf(th); }
-            )
-          : [];
         check(
-          "表头为航班/时间/总用时/价格",
-          JSON.stringify(headers) === JSON.stringify(["航班", "时间", "总用时", "价格"])
+          "航班行显示起降时间",
+          !!firstRow && textOf(firstRow).indexOf("20:25 → 10:35+1") !== -1
+        );
+        var flightList = details ? details.querySelector(".flight-list") : null;
+        check(
+          "航班明细没有横向溢出",
+          !!flightList &&
+            flightList.scrollWidth <= flightList.clientWidth + 1
         );
         var showAll = details
           ? details.querySelector('[data-action="show-all-flights"]')
@@ -393,13 +393,13 @@
           showAll.click();
           await nextTick();
           var allRows = details
-            ? details.querySelectorAll(".flight-table tbody tr")
+            ? details.querySelectorAll(".flight-row")
             : [];
           check("展开后显示全部 12 行", allRows.length === 12);
           showAll.click();
           await nextTick();
           var collapsedRows = details
-            ? details.querySelectorAll(".flight-table tbody tr")
+            ? details.querySelectorAll(".flight-row")
             : [];
           check("再次点击收起为 10 行", collapsedRows.length === 10);
         }

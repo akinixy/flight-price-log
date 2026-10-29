@@ -263,70 +263,91 @@ body {
   text-decoration: underline;
 }
 
-.flight-table {
-  width: 100%;
-  font-size: 11px;
-  border-collapse: collapse;
+.flight-list-wrap {
+  margin-top: 8px;
 }
 
-.flight-code {
-  display: block;
-  font-weight: 500;
-  white-space: nowrap;
+.flight-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
-.flight-sub {
-  display: block;
-  margin-top: 1px;
-  font-size: 10px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.flight-time,
-.flight-duration,
-.flight-price {
-  white-space: nowrap;
-}
-
-.flight-price {
-  font-weight: 600;
-}
-
-.flight-table th,
-.flight-table td {
-  padding: 6px;
-  text-align: left;
+.flight-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
   border-top: 1px solid var(--border);
 }
 
-.flight-table thead th {
-  font-weight: 600;
-  font-size: 10px;
-  color: var(--muted);
-  background: var(--bg);
+.flight-row:first-child {
   border-top: 0;
 }
 
-.flight-table td:last-child,
-.flight-table th:last-child {
-  text-align: right;
-}
-
-.flight-table tbody tr:hover {
+.flight-row:hover {
   background: var(--bg);
 }
 
-.table-empty {
-  color: var(--muted);
-  text-align: center;
+.flight-main,
+.flight-sub {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
-.flight-table-wrap {
-  margin-top: 8px;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.flight-code {
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flight-time {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.flight-meta {
+  min-width: 0;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flight-right {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.flight-duration {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.flight-price {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-dark);
+}
+
+.flight-empty {
+  padding: 10px;
+  color: var(--muted);
+  text-align: center;
 }
 
 .flight-table-toggle {
