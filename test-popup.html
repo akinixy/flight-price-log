@@ -366,6 +366,24 @@
           "航班行显示航司名",
           !!firstRow && textOf(firstRow).indexOf("上海航空") !== -1
         );
+        check(
+          "中转信息合并在航班列",
+          !!firstRow && textOf(firstRow).indexOf("1次中转") !== -1
+        );
+        check(
+          "航班行显示总用时",
+          !!firstRow && textOf(firstRow).indexOf("14小时10分") !== -1
+        );
+        var headers = details
+          ? Array.prototype.map.call(
+              details.querySelectorAll(".flight-table thead th"),
+              function (th) { return textOf(th); }
+            )
+          : [];
+        check(
+          "表头为航班/时间/总用时/价格",
+          JSON.stringify(headers) === JSON.stringify(["航班", "时间", "总用时", "价格"])
+        );
         var showAll = details
           ? details.querySelector('[data-action="show-all-flights"]')
           : null;

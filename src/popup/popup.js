@@ -88,6 +88,22 @@
     return "较上次 " + CtripFormat.formatDelta(latest.minPrice, previous.minPrice);
   }
 
+  function deltaClass(route, latest) {
+    var history = getHistory(route);
+    if (history.length < 2) return "delta-first";
+    var previous = history[history.length - 2];
+    if (
+      !previous ||
+      !isFiniteNumber(previous.minPrice) ||
+      !isFiniteNumber(latest.minPrice)
+    ) {
+      return "delta-flat";
+    }
+    if (latest.minPrice > previous.minPrice) return "delta-up";
+    if (latest.minPrice < previous.minPrice) return "delta-down";
+    return "delta-flat";
+  }
+
   function transfersLabel(transfers) {
     if (!isFiniteNumber(transfers)) return "—";
     return transfers === 0 ? "直飞" : transfers + "次中转";
@@ -150,10 +166,11 @@
 
     var noCell = el("td", "flight-no");
     noCell.appendChild(el("span", "flight-code", safeText(data.no)));
+    var subParts = [];
     var airline = safeText(data.airline);
-    if (airline !== "—") {
-      noCell.appendChild(el("span", "flight-airline", airline));
-    }
+    if (airline !== "—") subParts.push(airline);
+    subParts.push(transfersLabel(data.transfers));
+    noCell.appendChild(el("span", "flight-sub", subParts.join(" · ")));
     row.appendChild(noCell);
 
     row.appendChild(
@@ -164,7 +181,11 @@
       )
     );
     row.appendChild(
-      el("td", "flight-transfers", transfersLabel(data.transfers))
+      el(
+        "td",
+        "flight-duration",
+        CtripFormat.formatDuration(data.departTime, data.arriveTime)
+      )
     );
     row.appendChild(el("td", "flight-price", formatPrice(data.price)));
     return row;
@@ -176,7 +197,7 @@
 
     var thead = el("thead");
     var headRow = el("tr");
-    ["航班", "时间", "中转", "价格"].forEach(function (label) {
+    ["航班", "时间", "总用时", "价格"].forEach(function (label) {
       var th = el("th", null, label);
       th.setAttribute("scope", "col");
       headRow.appendChild(th);
@@ -247,7 +268,7 @@
     link.setAttribute("rel", "noopener noreferrer");
     linkRow.appendChild(link);
     details.appendChild(linkRow);
-
+    details.appendChild(el("div", "details-title", "最近一次快照"));
     details.appendChild(buildFlightTable(latest));
     return details;
   }
@@ -268,7 +289,9 @@
 
     var priceRow = el("div", "price-row");
     priceRow.appendChild(el("span", "current-price", formatPrice(latest.minPrice)));
-    priceRow.appendChild(el("span", "delta", deltaText(route, latest)));
+    priceRow.appendChild(
+      el("span", "delta " + deltaClass(route, latest), deltaText(route, latest))
+    );
     head.appendChild(priceRow);
     card.appendChild(head);
 

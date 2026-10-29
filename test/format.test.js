@@ -58,3 +58,18 @@ test("formatDelta 无历史价格返回空字符串", () => {
   assert.equal(CtripFormat.formatDelta(520, null), "");
   assert.equal(CtripFormat.formatDelta(520, undefined), "");
 });
+
+test("formatDuration 计算跨天与正常航班总用时", () => {
+  assert.equal(CtripFormat.formatDuration("20:25", "10:35+1"), "14小时10分");
+  assert.equal(CtripFormat.formatDuration("08:00", "10:30"), "2小时30分");
+  assert.equal(CtripFormat.formatDuration("09:00", "10:00"), "1小时");
+  assert.equal(CtripFormat.formatDuration("10:00", "10:45"), "45分");
+});
+
+test("formatDuration 处理未标注跨天和无效输入", () => {
+  assert.equal(CtripFormat.formatDuration("23:30", "01:10"), "1小时40分");
+  assert.equal(CtripFormat.formatDuration("10:00", "10:00"), "—");
+  assert.equal(CtripFormat.formatDuration("—", "10:00"), "—");
+  assert.equal(CtripFormat.formatDuration("25:00", "10:00"), "—");
+  assert.equal(CtripFormat.formatDuration(undefined, null), "—");
+});

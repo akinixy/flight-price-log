@@ -499,7 +499,7 @@ node tools/run-browser-test.js test/popup-test.html
     - `init()`：`const data = await chrome.storage.local.get("ctripRoutes"); const routes = data.ctripRoutes || {};` 渲染；`chrome.storage.onChanged.addListener` 在 `ctripRoutes` 变化时重新渲染。
     - `render(routes)`：清空 `#app`，按 `updatedAt` 倒序；每条卡片用 DOM API 构建，文本一律用 `textContent`。
     - 卡片内容：航线标题、舱位标签、当前最低价、最近记录时间、历史最低、与上一个历史点的差值、sparkline、展开按钮、删除按钮。
-    - 展开区域：`CtripChart.buildLineChart(route.history)`；最近一次 `latest.flights` 的航班表（航班号、起降时间、中转、价格），默认前 10 条，超过时提供「显示全部 N 条 / 收起」，「打开携程页面」链接指向 `route.url`。
+    - 展开区域：`CtripChart.buildLineChart(route.history)`；最近一次 `latest.flights` 的航班表（航班号、航司、中转、起降时间、总用时、价格），默认前 10 条，超过时提供「显示全部 N 条 / 收起」，「打开本航线页面」链接指向 `route.url`。
     - 删除：模块级 `pendingDeleteKey`；第一次点击设置并把按钮文本改为「确认删除」，3 秒后恢复；第二次点击删除并 `chrome.storage.local.set({ ctripRoutes: next })`。
     - 清空：同样的二次确认，确认后写入 `{}` 并渲染空状态。
     - 空状态：文案「打开携程航班列表页后，这里会自动出现价格记录」+ 指向 `https://flights.ctrip.com/` 的链接。

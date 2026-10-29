@@ -71,11 +71,43 @@
     return "持平";
   }
 
+  // 把 "20:25" / "10:35+1" 解析成分钟数；+N 表示跨 N 天。
+  function parseClock(value) {
+    var match = /^(\d{1,2}):(\d{2})(?:\+(\d+))?$/.exec(
+      String(value === undefined || value === null ? "" : value).trim()
+    );
+    if (!match) return null;
+
+    var hours = Number(match[1]);
+    var minutes = Number(match[2]);
+    var days = match[3] ? Number(match[3]) : 0;
+    if (hours > 23 || minutes > 59) return null;
+    return hours * 60 + minutes + days * 1440;
+  }
+
+  // 总用时：起降时间差；跨天未标注 +N 时按次日计算。
+  function formatDuration(departTime, arriveTime) {
+    var depart = parseClock(departTime);
+    var arrive = parseClock(arriveTime);
+    if (depart === null || arrive === null) return "—";
+
+    var diff = arrive - depart;
+    if (diff === 0) return "—";
+    if (diff < 0) diff += 1440;
+
+    var hours = Math.floor(diff / 60);
+    var minutes = diff % 60;
+    if (hours === 0) return minutes + "分";
+    if (minutes === 0) return hours + "小时";
+    return hours + "小时" + minutes + "分";
+  }
+
   return {
     formatPrice: formatPrice,
     formatDateLabel: formatDateLabel,
     formatTimestamp: formatTimestamp,
     formatCabin: formatCabin,
     formatDelta: formatDelta,
+    formatDuration: formatDuration,
   };
 });
