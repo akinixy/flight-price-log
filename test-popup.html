@@ -357,6 +357,15 @@
           : null;
         check("展开后明细可见", !!details && details.hidden === false);
         check("明细包含折线图 SVG", !!details && !!details.querySelector("svg"));
+        var detailsTitle = details
+          ? details.querySelector(".details-title")
+          : null;
+        check(
+          "明细标题包含航班明细与采集时间",
+          !!detailsTitle &&
+            textOf(detailsTitle).indexOf("航班明细 · ") === 0 &&
+            textOf(detailsTitle).indexOf("月") !== -1
+        );
         var rows = details
           ? details.querySelectorAll(".flight-row")
           : [];

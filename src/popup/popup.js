@@ -320,7 +320,13 @@
     link.setAttribute("rel", "noopener noreferrer");
     linkRow.appendChild(link);
     details.appendChild(linkRow);
-    details.appendChild(el("div", "details-title", "最近一次快照"));
+
+    // 标题直接标注采集时间，比抽象的“快照”更能说明下面这份明细是什么时候的。
+    var detailsTitle =
+      latest && isFiniteNumber(latest.t)
+        ? "航班明细 · " + formatTimestamp(latest.t)
+        : "航班明细";
+    details.appendChild(el("div", "details-title", detailsTitle));
     details.appendChild(buildFlightTable(latest));
     return details;
   }
