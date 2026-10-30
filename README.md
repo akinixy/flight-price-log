@@ -1,5 +1,7 @@
 # 携程航班价格记录
 
+> 版本：1.0.0 · 更新记录见 [CHANGELOG.md](CHANGELOG.md)
+
 一个 Chrome / Edge（Manifest V3）扩展。浏览携程中国大陆国内单程航班列表页时，自动把该航线、日期、舱位的最低价记录在本机；打开弹窗即可查看当前价格、历史最低价、价格趋势和最近一次航班明细。
 
 ## 功能
@@ -81,3 +83,7 @@ node tools/make-icons.js
 ```
 
 `test-fixtures.js` 由 `tools/build-fixtures.js` 从本地保存的携程页面裁剪生成；完整页面文件不提交到仓库。
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。

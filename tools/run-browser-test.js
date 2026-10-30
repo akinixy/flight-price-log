@@ -14,10 +14,18 @@ const { pathToFileURL } = require("url");
 
 const BROWSER_CANDIDATES = [
   process.env.EDGE_PATH,
+  process.env.CHROME_PATH,
   "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
   "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/opt/google/chrome/chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
 ];
 
 function findBrowser() {
@@ -127,6 +135,7 @@ function run() {
         "--headless=new",
         "--disable-gpu",
         "--no-first-run",
+        "--allow-file-access-from-files",
         "--user-data-dir=" + userDataDir,
         "--virtual-time-budget=" + virtualTime,
         "--dump-dom",
