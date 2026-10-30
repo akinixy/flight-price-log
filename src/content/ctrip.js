@@ -9,10 +9,10 @@
   var DEBOUNCE_MS = 2000;
   var URL_POLL_MS = 1000;
   // 单步最长等待；正常情况下由内容变化事件提前结束。
-  var AUTOSCROLL_STEP_TIMEOUT_MS = 2500;
+  var AUTOSCROLL_STEP_TIMEOUT_MS = 3000;
   var AUTOSCROLL_MAX_ROUNDS = 60;
-  var AUTOSCROLL_MAX_DURATION_MS = 45000;
-  var AUTOSCROLL_IDLE_ROUNDS = 2;
+  var AUTOSCROLL_MAX_DURATION_MS = 60000;
+  var AUTOSCROLL_IDLE_ROUNDS = 3;
 
   var lastUrl = typeof location !== "undefined" ? location.href : "";
   // 本页面加载时间：后台用它判断快照是否来自删除/清空之前打开的页面。

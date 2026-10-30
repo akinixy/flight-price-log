@@ -87,6 +87,21 @@
         // 派发失败不影响后续轮次。
       }
     }
+
+    // 少数懒加载实现监听 wheel；合成事件标记为 synthetic，不触发“用户操作”中断。
+    if (typeof WheelEvent === "function") {
+      try {
+        var wheel = new WheelEvent("wheel", {
+          deltaY: Math.max(1, step),
+          bubbles: true,
+          cancelable: true,
+        });
+        wheel.__synthetic = true;
+        target.dispatchEvent(wheel);
+      } catch (error) {
+        // 忽略不支持 WheelEvent 的环境。
+      }
+    }
   }
 
   // 事件驱动地等待新内容：列表新增节点或滚动高度变化时立即返回。
@@ -164,7 +179,9 @@
       return function () {};
     }
 
-    function handler() {
+    function handler(event) {
+      // 忽略自动滚动自己派发的合成 wheel，避免误判成用户操作。
+      if (event && event.__synthetic) return;
       onInterrupt();
     }
 

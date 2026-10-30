@@ -352,7 +352,7 @@ node --check src/background.js
   - `reset()`：URL 变化时清空 `accumulated`、`lastSaved`、`scriptTexts`，断开并重新开始观察。
   - 启动：`document_idle` 时若 `location.hostname === "flights.ctrip.com"` 且 `location.pathname.startsWith("/online/list/")`，监听 `document.documentElement` 的 `childList + subtree` 变化，并每 1 秒比较 `location.href`。
   - 不设采集结束时间：页面停留期间持续观察。
-  - 首批数据保存成功后调用 `autoCollectAll()`：用 `CtripAutoScroll.collect` 按屏幕高度逐步下滚；等待由 MutationObserver（列表新增节点）和 ResizeObserver（高度变化）驱动，`stepTimeoutMs` 2500 只作兜底；滚到底且连续 2 轮不增长时停止（最多 60 轮、总时长 45 秒）；`onBatch` 只调用 `mergeCurrent()` 合并到内存，结束后统一 `flush()` 一次；用户操作（wheel/touchstart/pointerdown/keydown）会中断采集；每次页面（或 URL 变化后）只主动采集一次。控制台打印 `[航班价格记录]` 开头的开始/批次/结束日志。
+  - 首批数据保存成功后调用 `autoCollectAll()`：用 `CtripAutoScroll.collect` 按屏幕高度逐步下滚；等待由 MutationObserver（列表新增节点）和 ResizeObserver（高度变化）驱动，`stepTimeoutMs` 3000 只作兜底；滚到底且连续 3 轮不增长时停止（最多 60 轮、总时长 60 秒）；`onBatch` 只调用 `mergeCurrent()` 合并到内存，结束后统一 `flush()` 一次；用户操作（wheel/touchstart/pointerdown/keydown）会中断采集；每次页面（或 URL 变化后）只主动采集一次。控制台打印 `[航班价格记录]` 开头的开始/批次/结束日志。
   - 任何跳过或解析失败只在控制台用 `[航班价格记录]` 前缀输出一次，不写入数据。
 - [ ] **Step 2: 在 `manifest.json` 增加**：
 
@@ -499,7 +499,7 @@ node tools/run-browser-test.js test/popup-test.html
     - `init()`：`const data = await chrome.storage.local.get("ctripRoutes"); const routes = data.ctripRoutes || {};` 渲染；`chrome.storage.onChanged.addListener` 在 `ctripRoutes` 变化时重新渲染。
     - `render(routes)`：清空 `#app`，按 `updatedAt` 倒序；每条卡片用 DOM API 构建，文本一律用 `textContent`。
     - 卡片内容：航线标题、舱位标签、当前最低价、最近记录时间、历史最低、与上一个历史点的差值、sparkline、展开按钮、删除按钮。
-    - 展开区域：`CtripChart.buildLineChart(route.history)`；最近一次 `latest.flights` 的紧凑两行式明细（航班号、起降时间、航司与中转、总用时、价格），支持按价格/用时/起飞排序，默认前 10 条，超过时提供「显示全部 N 条 / 收起」，「打开本航线页面」链接指向 `route.url`。
+    - 展开区域：最近一次 `latest.flights` 的紧凑两行式明细（航班号、起降时间、航司与中转、总用时、价格），支持按价格/用时/起飞排序，默认前 10 条，超过时提供「显示全部 N 条 / 收起」，「打开本航线页面」链接指向 `route.url`。
     - 删除：模块级 `pendingDeleteKey`；第一次点击设置并把按钮文本改为「确认删除」，3 秒后恢复；第二次点击删除并 `chrome.storage.local.set({ ctripRoutes: next })`。
     - 清空：同样的二次确认，确认后写入 `{}` 并渲染空状态。
     - 空状态：文案「打开携程航班列表页后，这里会自动出现价格记录」+ 指向 `https://flights.ctrip.com/` 的链接。
@@ -601,7 +601,7 @@ node --check src/background.js && node --check src/content/parser.js && node --c
   打开弹窗，确认：
   - 出现「宜昌 → 长春 · 11月12日」的「全部舱位」卡片；
   - 当前最低价与页面一致；
-  - 展开后有趋势图和航班表；
+  - 展开后有航班明细列表；
   - 「打开携程页面」可用。
 - [ ] **Step 5: 30 分钟节流检查**：30 分钟内刷新页面两次，确认历史点数没有增加；超过 30 分钟才允许新增点。
 - [ ] **Step 6: 页内切换日期**（如 11 月 13 日），等待列表重新渲染后打开弹窗，确认出现日期为 11 月 13 日的独立卡片，且 11 月 12 日的数据未被改写。

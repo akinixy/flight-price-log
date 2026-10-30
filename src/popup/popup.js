@@ -311,10 +311,6 @@
     details.id = detailsId;
     details.hidden = true;
 
-    var chart = el("div", "chart");
-    chart.appendChild(CtripChart.buildLineChart(getHistory(route)));
-    details.appendChild(chart);
-
     var linkRow = el("div", "link-row");
     var link = el("a", "ctrip-link", "打开本航线页面");
     link.setAttribute("href", typeof route.url === "string" ? route.url : CTRIP_URL);

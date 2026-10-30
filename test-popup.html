@@ -356,7 +356,10 @@
           ? expandedCard.querySelector(".details")
           : null;
         check("展开后明细可见", !!details && details.hidden === false);
-        check("明细包含折线图 SVG", !!details && !!details.querySelector("svg"));
+        check(
+          "明细不再显示多余的大趋势图",
+          !!details && !details.querySelector(".chart")
+        );
         var detailsTitle = details
           ? details.querySelector(".details-title")
           : null;
