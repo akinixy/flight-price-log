@@ -31,8 +31,8 @@
 
   var FLIGHT_NO_RE = /^[A-Z0-9]{2}\d{3,4}$/i;
   var FLIGHT_NO_TOKEN_RE = /[A-Z0-9]{2}\d{3,4}/gi;
-  // 只接受 24 小时制合法时间，保证解析结果能通过 merge.validateSnapshot。
-  var TIME_RE = /(?:[01]?\d|2[0-3]):[0-5]\d/;
+  // 只接受 24 小时制合法时间；前置边界避免把 24:30 误匹配成 4:30。
+  var TIME_RE = /(?:^|[^\d])((?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)/;
   var CROSS_DAY_RE = /\+\s*(\d+)\s*天/;
   var TRANSFER_RE = /转\s*(\d+)\s*次/;
 
@@ -219,7 +219,7 @@
     if (!node) return "";
 
     var match = TIME_RE.exec(textOf(node));
-    return match ? match[0] : "";
+    return match ? match[1] : "";
   }
 
   function readArriveTime(item) {
@@ -231,7 +231,7 @@
     if (!time) return "";
 
     var crossDay = CROSS_DAY_RE.exec(text);
-    return crossDay ? time[0] + "+" + crossDay[1] : time[0];
+    return crossDay ? time[1] + "+" + crossDay[1] : time[1];
   }
 
   function readTransfers(item) {

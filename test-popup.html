@@ -212,11 +212,15 @@
 
   // 在 popup.js 之前定义 mock chrome。
   window.chrome = window.chrome || {};
+  var changeListeners = [];
   window.chrome.storage = {
     local: {
       get: async function (key) {
+        var keys = Array.isArray(key) ? key : [key];
         var result = {};
-        result[key] = store[key];
+        keys.forEach(function (name) {
+          result[name] = store[name];
+        });
         return result;
       },
       set: async function (obj) {
@@ -224,13 +228,21 @@
       }
     },
     onChanged: {
-      addListener: function () {}
+      addListener: function (fn) {
+        changeListeners.push(fn);
+      }
     }
+  };
+  window.__testEmitChange = function (changes) {
+    changeListeners.forEach(function (fn) {
+      fn(changes, "local");
+    });
   };
 })();
 </script>
 
 <script src="src/shared/format.js"></script>
+<script src="src/shared/backup.js"></script>
 <script src="src/popup/chart.js"></script>
 <script src="src/popup/popup.js"></script>
 <script>
@@ -342,6 +354,56 @@
         !!headerLink && textOf(headerLink) === "前往携程航班列表"
       );
 
+      // 3c. 航线排序与自动采集开关。
+      var routeSelect = document.querySelector(".route-sort-select");
+      check("存在航线排序选择", !!routeSelect);
+      check("默认按最近更新排序", !!routeSelect && routeSelect.value === "updated");
+      if (routeSelect) {
+        routeSelect.value = "price";
+        routeSelect.dispatchEvent(new Event("change"));
+      }
+      await nextTick();
+      var priceOrderTitle = document.querySelector(".route-title");
+      check(
+        "按最低价排序时航线 B 在前",
+        !!priceOrderTitle && textOf(priceOrderTitle).indexOf("11月13日") !== -1
+      );
+      routeSelect = document.querySelector(".route-sort-select");
+      if (routeSelect) {
+        routeSelect.value = "updated";
+        routeSelect.dispatchEvent(new Event("change"));
+      }
+      await nextTick();
+
+      var settingCheckbox = document.querySelector(
+        '[data-setting="auto-collect"]'
+      );
+      check("存在自动采集开关", !!settingCheckbox);
+      check(
+        "自动采集默认开启",
+        !!settingCheckbox && settingCheckbox.checked === true
+      );
+      if (settingCheckbox) {
+        settingCheckbox.checked = false;
+        settingCheckbox.dispatchEvent(new Event("change"));
+        await nextTick();
+        check(
+          "关闭开关写入设置",
+          !!window.__testStore.ctripSettings &&
+            window.__testStore.ctripSettings.autoCollect === false
+        );
+        settingCheckbox.checked = true;
+        settingCheckbox.dispatchEvent(new Event("change"));
+        await nextTick();
+      }
+
+      var exportButton = document.querySelector('[data-action="export"]');
+      var importButton = document.querySelector('[data-action="import"]');
+      var importInput = document.querySelector('[data-action="import-file"]');
+      check("存在导出按钮", !!exportButton);
+      check("存在导入按钮", !!importButton);
+      check("存在导入文件输入", !!importInput);
+
       // 4. 展开明细。
       var expectedRouteAUrl =
         window.__testStore.ctripRoutes[window.__testRouteAKey].url;
@@ -388,6 +450,17 @@
           "航班行显示起降时间",
           !!firstRow && textOf(firstRow).indexOf("20:25 → 10:35+1") !== -1
         );
+        var lowestBadge = details
+          ? details.querySelector(".flight-badge")
+          : null;
+        check("最低价航班有标记", !!lowestBadge);
+        check(
+          "最低价标记在 FM9366 行",
+          !!lowestBadge &&
+            textOf(lowestBadge.closest(".flight-row")).indexOf(
+              "FM9366/FM9071"
+            ) !== -1
+        );
         var flightList = details ? details.querySelector(".flight-list") : null;
         check(
           "航班明细没有横向溢出",
@@ -421,6 +494,21 @@
               .getAttribute("aria-pressed") === "true"
         );
         check("默认第一行为最低价航班", firstCodes(1)[0] === "FM9366/FM9071");
+
+        var directionButton = details.querySelector(
+          '[data-action="sort-direction"]'
+        );
+        check("存在排序方向按钮", !!directionButton);
+        check("默认升序", !!directionButton && textOf(directionButton) === "↑");
+        if (directionButton) {
+          directionButton.click();
+          await nextTick();
+          check("切换为降序", textOf(directionButton) === "↓");
+          check("降序时最贵航班在前", firstCodes(1)[0] === "GJ1010");
+          directionButton.click();
+          await nextTick();
+          check("切回升序", firstCodes(1)[0] === "FM9366/FM9071");
+        }
 
         details
           .querySelector('.sort-button[data-sort="duration"]')
@@ -475,6 +563,41 @@
           "航线链接文案为「打开本航线页面」",
           !!ctripLink && textOf(ctripLink) === "打开本航线页面"
         );
+
+        // 4b. 存储变化重渲染后保持展开与排序。
+        var durationButton = details.querySelector(
+          '.sort-button[data-sort="duration"]'
+        );
+        if (durationButton) {
+          durationButton.click();
+          await nextTick();
+          check(
+            "切换为用时排序",
+            durationButton.getAttribute("aria-pressed") === "true"
+          );
+
+          window.__testEmitChange({
+            ctripRoutes: { newValue: window.__testStore.ctripRoutes }
+          });
+          await nextTick();
+
+          var refreshedCard = document.querySelector(".route-card");
+          var refreshedDetails = refreshedCard
+            ? refreshedCard.querySelector(".details")
+            : null;
+          check(
+            "重渲染后详情仍展开",
+            !!refreshedDetails && refreshedDetails.hidden === false
+          );
+          var refreshedDuration = refreshedDetails
+            ? refreshedDetails.querySelector('.sort-button[data-sort="duration"]')
+            : null;
+          check(
+            "重渲染后保持用时排序",
+            !!refreshedDuration &&
+              refreshedDuration.getAttribute("aria-pressed") === "true"
+          );
+        }
       }
 
       // 5. 删除：两次点击确认。

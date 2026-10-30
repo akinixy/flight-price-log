@@ -1,6 +1,6 @@
 "use strict";
 
-importScripts("shared/merge.js");
+importScripts("shared/merge.js", "shared/record.js");
 
 var STORAGE_KEY = "ctripRoutes";
 var DELETED_KEY = "ctripDeleted";
@@ -33,41 +33,29 @@ async function record(snapshot, pageStartedAt) {
       DELETED_KEY,
       CLEARED_KEY,
     ]);
-    const key = CtripStore.routeKey(snapshot);
-    const deleted = data[DELETED_KEY] || {};
 
-    if (
-      CtripStore.shouldIgnoreSnapshot(
-        pageStartedAt,
-        key,
-        data[CLEARED_KEY],
-        deleted[key]
-      )
-    ) {
+    const applied = CtripRecord.applySnapshot({
+      routes: data[STORAGE_KEY],
+      deleted: data[DELETED_KEY] || {},
+      clearedAt: data[CLEARED_KEY],
+      snapshot: snapshot,
+      pageStartedAt: pageStartedAt,
+      now: Date.now(),
+    });
+
+    if (!applied.ok) {
+      return { ok: false, error: applied.error };
+    }
+
+    if (applied.result === "ignored") {
       return { ok: true, result: "ignored" };
     }
 
-    const merged = CtripStore.mergeSnapshot(
-      data[STORAGE_KEY],
-      snapshot,
-      Date.now()
-    );
-
-    if (!merged.ok) {
-      return { ok: false, error: merged.error };
-    }
-
-    // 新页面可以合法地重新记录被删除的航线；清掉它的墓碑。
-    const nextDeleted = {};
-    Object.keys(deleted).forEach(function (routeKey) {
-      if (routeKey !== key) nextDeleted[routeKey] = deleted[routeKey];
-    });
-
     await chrome.storage.local.set({
-      [STORAGE_KEY]: merged.routes,
-      [DELETED_KEY]: nextDeleted,
+      [STORAGE_KEY]: applied.routes,
+      [DELETED_KEY]: applied.deleted,
     });
-    return { ok: true, result: merged.result };
+    return { ok: true, result: applied.result };
   } catch (error) {
     return { ok: false, error: errorMessage(error) };
   }

@@ -4,6 +4,7 @@
   var ROUTES_KEY = "ctripRoutes";
   var DELETED_KEY = "ctripDeleted";
   var CLEARED_KEY = "ctripClearedAt";
+  var SETTINGS_KEY = "ctripSettings";
   var CONFIRM_RESET_MS = 3000;
   var FLIGHT_LIMIT = 10;
   var SORT_MODES = [
@@ -11,11 +12,22 @@
     { key: "duration", label: "用时" },
     { key: "depart", label: "起飞" },
   ];
+  var ROUTE_SORT_MODES = [
+    { key: "updated", label: "最近更新" },
+    { key: "price", label: "最低价" },
+    { key: "date", label: "出发日期" },
+  ];
   var EMPTY_TEXT = "打开携程航班列表页后，这里会自动出现价格记录";
   var CTRIP_URL = "https://flights.ctrip.com/";
 
   var app = document.getElementById("app");
   var currentRoutes = {};
+
+  // 弹窗重渲染时保持用户的展开状态和排序选择。
+  var expandedKeys = Object.create(null);
+  var flightSortState = Object.create(null);
+  var routeSort = "updated";
+  var autoCollectEnabled = true;
 
   var pendingDeleteKey = null;
   var pendingDeleteButton = null;
@@ -122,6 +134,11 @@
       : String(value);
   }
 
+  function routePrice(route) {
+    var latest = getLatest(route);
+    return isFiniteNumber(latest.minPrice) ? latest.minPrice : Infinity;
+  }
+
   function sortRoutes(routes) {
     var entries = [];
     Object.keys(routes).forEach(function (storageKey) {
@@ -131,6 +148,16 @@
       }
     });
     entries.sort(function (a, b) {
+      if (routeSort === "price") {
+        var pa = routePrice(a.route);
+        var pb = routePrice(b.route);
+        if (pa !== pb) return pa - pb;
+      } else if (routeSort === "date") {
+        var da = String(a.route.departDate || "");
+        var db = String(b.route.departDate || "");
+        if (da !== db) return da < db ? -1 : 1;
+      }
+
       var aTime = isFiniteNumber(a.route.updatedAt) ? a.route.updatedAt : 0;
       var bTime = isFiniteNumber(b.route.updatedAt) ? b.route.updatedAt : 0;
       return bTime - aTime;
@@ -151,6 +178,143 @@
     return el("footer", "popup-footer", "数据仅保存在本机浏览器");
   }
 
+  function buildRouteToolbar() {
+    var bar = el("div", "route-toolbar");
+    bar.appendChild(el("span", "route-toolbar-label", "排序"));
+
+    var select = el("select", "route-sort-select");
+    select.setAttribute("aria-label", "航线排序");
+    ROUTE_SORT_MODES.forEach(function (mode) {
+      var option = document.createElement("option");
+      option.value = mode.key;
+      option.textContent = mode.label;
+      select.appendChild(option);
+    });
+    select.value = routeSort;
+    select.addEventListener("change", function () {
+      routeSort = select.value;
+      render(currentRoutes);
+    });
+    bar.appendChild(select);
+    return bar;
+  }
+
+  function buildSettings() {
+    var row = el("div", "settings-row");
+    var label = el("label", "setting-label");
+    var input = document.createElement("input");
+    input.type = "checkbox";
+    input.className = "setting-checkbox";
+    input.setAttribute("data-setting", "auto-collect");
+    input.checked = autoCollectEnabled;
+    input.addEventListener("change", function () {
+      autoCollectEnabled = input.checked;
+      saveSettings({ autoCollect: autoCollectEnabled });
+    });
+    label.appendChild(input);
+    label.appendChild(document.createTextNode("自动采集全部航班"));
+    row.appendChild(label);
+    return row;
+  }
+
+  function exportData() {
+    var payload = {
+      app: "ctrip-flight-price-monitor",
+      version: 1,
+      exportedAt: Date.now(),
+      routes: currentRoutes,
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download =
+      "flight-prices-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  function handleImportFile(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed;
+      try {
+        parsed = JSON.parse(String(reader.result));
+      } catch (error) {
+        showError(new Error("备份文件不是有效的 JSON"));
+        return;
+      }
+
+      var validated = CtripBackup.validateBackup(parsed);
+      if (!validated.ok) {
+        showError(new Error(validated.error));
+        return;
+      }
+
+      var next = CtripBackup.mergeRoutes(currentRoutes, validated.routes);
+      chrome.storage.local.set({ ctripRoutes: next }).then(
+        function () {
+          render(next);
+        },
+        showError
+      );
+    };
+    reader.onerror = function () {
+      showError(new Error("读取备份文件失败"));
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+  }
+
+  function buildDataActions() {
+    var row = el("div", "data-actions");
+
+    var exportButton = el("button", "button data-button", "导出数据");
+    exportButton.type = "button";
+    exportButton.setAttribute("data-action", "export");
+    exportButton.addEventListener("click", exportData);
+    row.appendChild(exportButton);
+
+    var importButton = el("button", "button data-button", "导入数据");
+    importButton.type = "button";
+    importButton.setAttribute("data-action", "import");
+    var fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "application/json,.json";
+    fileInput.className = "import-input";
+    fileInput.setAttribute("data-action", "import-file");
+    fileInput.hidden = true;
+    fileInput.addEventListener("change", handleImportFile);
+    importButton.addEventListener("click", function () {
+      fileInput.click();
+    });
+    row.appendChild(importButton);
+    row.appendChild(fileInput);
+
+    return row;
+  }
+
+  async function saveSettings(patch) {
+    try {
+      var data = await chrome.storage.local.get(SETTINGS_KEY);
+      var current = data && data[SETTINGS_KEY] ? data[SETTINGS_KEY] : {};
+      var payload = {};
+      payload[SETTINGS_KEY] = Object.assign({}, current, patch);
+      await chrome.storage.local.set(payload);
+    } catch (error) {
+      showError(error);
+    }
+  }
+
   // 空状态使用的携程入口链接。
   function buildCtripLink(className) {
     var link = el("a", className, "前往携程航班列表");
@@ -167,12 +331,13 @@
     return view;
   }
 
-  function buildFlightRow(flight) {
+  function buildFlightRow(flight, isLowest) {
     var data = flight && typeof flight === "object" ? flight : {};
     var row = el("li", "flight-row");
 
     var main = el("div", "flight-main");
     main.appendChild(el("span", "flight-code", safeText(data.no)));
+    if (isLowest) main.appendChild(el("span", "flight-badge", "最低"));
     main.appendChild(
       el(
         "span",
@@ -204,26 +369,46 @@
     return row;
   }
 
-  function buildFlightTable(latest) {
+  function buildFlightTable(latest, storageKey) {
     var wrap = el("div", "flight-list-wrap");
     var list = el("ul", "flight-list");
 
     var allFlights =
       latest && Array.isArray(latest.flights) ? latest.flights : [];
+    var saved = flightSortState[storageKey] || {};
+    var sortMode =
+      saved.mode === "duration" || saved.mode === "depart" ? saved.mode : "price";
+    var sortDirection = saved.direction === "desc" ? "desc" : "asc";
     var expanded = false;
-    var sortMode = "price";
     var toggle = null;
     var sortButtons = {};
+    var directionButton = null;
+
+    var lowestPrice = null;
+    allFlights.forEach(function (flight) {
+      if (!isFiniteNumber(flight.price) || flight.price <= 0) return;
+      if (lowestPrice === null || flight.price < lowestPrice) {
+        lowestPrice = flight.price;
+      }
+    });
 
     function compareFlights(a, b) {
+      var primary = 0;
       if (sortMode === "duration") {
-        var da = CtripFormat.durationMinutes(a.departTime, a.arriveTime);
-        var db = CtripFormat.durationMinutes(b.departTime, b.arriveTime);
-        if (da !== db) return da - db;
+        primary =
+          CtripFormat.durationMinutes(a.departTime, a.arriveTime) -
+          CtripFormat.durationMinutes(b.departTime, b.arriveTime);
       } else if (sortMode === "depart") {
-        var ta = CtripFormat.clockMinutes(a.departTime);
-        var tb = CtripFormat.clockMinutes(b.departTime);
-        if (ta !== tb) return ta - tb;
+        primary =
+          CtripFormat.clockMinutes(a.departTime) -
+          CtripFormat.clockMinutes(b.departTime);
+      } else {
+        primary =
+          (isFiniteNumber(a.price) ? a.price : Infinity) -
+          (isFiniteNumber(b.price) ? b.price : Infinity);
+      }
+      if (primary !== 0) {
+        return sortDirection === "desc" ? -primary : primary;
       }
 
       var pa = isFiniteNumber(a.price) ? a.price : Infinity;
@@ -251,17 +436,48 @@
       }
 
       visible.forEach(function (flight) {
-        list.appendChild(buildFlightRow(flight));
+        list.appendChild(
+          buildFlightRow(
+            flight,
+            lowestPrice !== null && flight.price === lowestPrice
+          )
+        );
       });
     }
 
-    function setSort(mode) {
-      sortMode = mode;
+    function saveSortState() {
+      flightSortState[storageKey] = {
+        mode: sortMode,
+        direction: sortDirection,
+      };
+    }
+
+    function updateSortUI() {
       Object.keys(sortButtons).forEach(function (key) {
         var active = key === sortMode;
         sortButtons[key].classList.toggle("is-active", active);
         sortButtons[key].setAttribute("aria-pressed", active ? "true" : "false");
       });
+      if (directionButton) {
+        directionButton.textContent = sortDirection === "desc" ? "↓" : "↑";
+        directionButton.setAttribute(
+          "aria-label",
+          sortDirection === "desc" ? "降序" : "升序"
+        );
+      }
+    }
+
+    function setSort(mode) {
+      sortMode = mode;
+      saveSortState();
+      updateSortUI();
+      renderRows();
+    }
+
+    function toggleDirection() {
+      sortDirection = sortDirection === "desc" ? "asc" : "desc";
+      saveSortState();
+      updateSortUI();
       renderRows();
     }
 
@@ -283,6 +499,21 @@
         sortButtons[mode.key] = button;
         sortBar.appendChild(button);
       });
+
+      directionButton = el(
+        "button",
+        "sort-direction",
+        sortDirection === "desc" ? "↓" : "↑"
+      );
+      directionButton.type = "button";
+      directionButton.setAttribute("data-action", "sort-direction");
+      directionButton.setAttribute(
+        "aria-label",
+        sortDirection === "desc" ? "降序" : "升序"
+      );
+      directionButton.addEventListener("click", toggleDirection);
+      sortBar.appendChild(directionButton);
+
       wrap.appendChild(sortBar);
     }
 
@@ -306,10 +537,10 @@
     return wrap;
   }
 
-  function buildDetails(route, latest, detailsId) {
+  function buildDetails(route, latest, detailsId, storageKey, isExpanded) {
     var details = el("div", "details");
     details.id = detailsId;
-    details.hidden = true;
+    details.hidden = !isExpanded;
 
     var linkRow = el("div", "link-row");
     var link = el("a", "ctrip-link", "打开本航线页面");
@@ -320,7 +551,7 @@
     details.appendChild(linkRow);
 
     details.appendChild(el("div", "details-title", "航班明细"));
-    details.appendChild(buildFlightTable(latest));
+    details.appendChild(buildFlightTable(latest, storageKey));
     return details;
   }
 
@@ -365,10 +596,18 @@
     actions.appendChild(sparkline);
 
     var detailsId = "route-details-" + index;
-    var expandButton = el("button", "button button-expand", "展开详情");
+    var isExpanded = !!expandedKeys[storageKey];
+    var expandButton = el(
+      "button",
+      "button button-expand",
+      isExpanded ? "收起详情" : "展开详情"
+    );
     expandButton.setAttribute("type", "button");
     expandButton.setAttribute("data-action", "expand");
-    expandButton.setAttribute("aria-expanded", "false");
+    expandButton.setAttribute(
+      "aria-expanded",
+      isExpanded ? "true" : "false"
+    );
     expandButton.setAttribute("aria-controls", detailsId);
     actions.appendChild(expandButton);
 
@@ -381,10 +620,17 @@
     actions.appendChild(deleteButton);
     card.appendChild(actions);
 
-    var details = buildDetails(route, latest, detailsId);
+    var details = buildDetails(
+      route,
+      latest,
+      detailsId,
+      storageKey,
+      isExpanded
+    );
     expandButton.addEventListener("click", function () {
       var willShow = details.hidden;
       details.hidden = !willShow;
+      expandedKeys[storageKey] = willShow;
       expandButton.setAttribute("aria-expanded", willShow ? "true" : "false");
       expandButton.textContent = willShow ? "收起详情" : "展开详情";
     });
@@ -516,6 +762,14 @@
 
     currentRoutes = safeRoutes;
 
+    // 清理已删除航线的展开状态与排序选择，避免状态表无限增长。
+    Object.keys(expandedKeys).forEach(function (key) {
+      if (!safeRoutes[key]) delete expandedKeys[key];
+    });
+    Object.keys(flightSortState).forEach(function (key) {
+      if (!safeRoutes[key]) delete flightSortState[key];
+    });
+
     app.textContent = "";
     app.appendChild(buildHeader());
 
@@ -524,11 +778,18 @@
     if (entries.length === 0) {
       app.appendChild(buildEmptyView());
     } else {
+      app.appendChild(buildRouteToolbar());
+
       var list = el("main", "route-list");
       entries.forEach(function (entry, index) {
         list.appendChild(buildRouteCard(entry.storageKey, entry.route, index));
       });
       app.appendChild(list);
+    }
+
+    app.appendChild(buildSettings());
+    app.appendChild(buildDataActions());
+    if (entries.length !== 0) {
       app.appendChild(buildClearButton());
     }
 
@@ -556,12 +817,25 @@
 
   async function init() {
     var data = await chrome.storage.local.get(ROUTES_KEY);
+    var settingsData = await chrome.storage.local.get(SETTINGS_KEY);
+    var settings =
+      settingsData && settingsData[SETTINGS_KEY] ? settingsData[SETTINGS_KEY] : {};
+    autoCollectEnabled = settings.autoCollect !== false;
+
     render(data && data[ROUTES_KEY] ? data[ROUTES_KEY] : {});
 
     chrome.storage.onChanged.addListener(function (changes, areaName) {
       if (areaName && areaName !== "local") return;
-      if (!changes || !changes[ROUTES_KEY]) return;
-      render(changes[ROUTES_KEY].newValue || {});
+
+      if (changes && changes[ROUTES_KEY]) {
+        render(changes[ROUTES_KEY].newValue || {});
+      }
+
+      if (changes && changes[SETTINGS_KEY]) {
+        var next = changes[SETTINGS_KEY].newValue || {};
+        autoCollectEnabled = next.autoCollect !== false;
+        render(currentRoutes);
+      }
     });
   }
 

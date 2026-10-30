@@ -10,7 +10,8 @@ const NOW = new Date(2026, 9, 27, 18, 0);
 test("formatPrice 输出人民币价格", () => {
   assert.equal(CtripFormat.formatPrice(520), "¥520");
   assert.equal(CtripFormat.formatPrice(0), "¥0");
-  assert.equal(CtripFormat.formatPrice(1234), "¥1234");
+  assert.equal(CtripFormat.formatPrice(1234), "¥1,234");
+  assert.equal(CtripFormat.formatPrice(12345), "¥12,345");
 });
 
 test("formatDateLabel 同年只显示月日", () => {
@@ -52,6 +53,7 @@ test("formatDelta 涨跌与持平", () => {
   assert.equal(CtripFormat.formatDelta(520, 500), "+¥20");
   assert.equal(CtripFormat.formatDelta(480, 500), "-¥20");
   assert.equal(CtripFormat.formatDelta(500, 500), "持平");
+  assert.equal(CtripFormat.formatDelta(1520, 500), "+¥1,020");
 });
 
 test("formatDelta 无历史价格返回空字符串", () => {

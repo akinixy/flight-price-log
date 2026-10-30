@@ -238,6 +238,27 @@
     assertEqual("无效价格被跳过", validOnly.length, 1);
     assertEqual("保留有效航班", validOnly[0].no, "CA8765");
 
+    // 场景 9b：非法 24 小时制时间被跳过，不能把 24:30 匹配成 4:30
+    var invalidTimeDoc = buildDoc([
+      buildFlightCard({
+        priceText: "¥800 起",
+        no: "CA9998",
+        airline: "中国国航",
+        departTime: "24:30",
+        arriveTime: "26:30",
+      }),
+      buildFlightCard({
+        priceText: "¥810 起",
+        no: "CA9997",
+        airline: "中国国航",
+        departTime: "08:00",
+        arriveTime: "10:00",
+      }),
+    ]);
+    var validTimeFlights = CtripParser.parseFlights(invalidTimeDoc);
+    assertEqual("非法时间卡被跳过", validTimeFlights.length, 1);
+    assertEqual("保留合法时间卡", validTimeFlights[0].no, "CA9997");
+
     // 场景 10：重复卡去重
     var duplicateCard = buildFlightCard({
       priceText: "¥900 起",

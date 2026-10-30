@@ -24,8 +24,15 @@
     return value < 10 ? "0" + value : String(value);
   }
 
+  function formatAmount(n) {
+    var text = String(n);
+    var parts = text.split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return parts.join(".");
+  }
+
   function formatPrice(n) {
-    return "¥" + n;
+    return "¥" + formatAmount(n);
   }
 
   function formatDateLabel(iso, now) {
@@ -66,8 +73,8 @@
     if (previous === null || previous === undefined) return "";
 
     var diff = current - previous;
-    if (diff > 0) return "+¥" + Math.abs(diff);
-    if (diff < 0) return "-¥" + Math.abs(diff);
+    if (diff > 0) return "+¥" + formatAmount(Math.abs(diff));
+    if (diff < 0) return "-¥" + formatAmount(Math.abs(diff));
     return "持平";
   }
 

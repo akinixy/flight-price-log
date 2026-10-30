@@ -308,6 +308,88 @@ body {
   outline-offset: 2px;
 }
 
+.sort-direction {
+  margin-left: 2px;
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--text);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.sort-direction:hover {
+  border-color: #cbd5e1;
+}
+
+.route-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 14px 8px;
+}
+
+.route-toolbar-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.route-sort-select {
+  padding: 3px 6px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.settings-row {
+  padding: 0 14px 8px;
+}
+
+.data-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 8px;
+}
+
+.data-button {
+  flex: 1;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.setting-label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.setting-checkbox {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+.flight-badge {
+  margin-left: 6px;
+  padding: 0 5px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  background: #fff4e6;
+  border-radius: 999px;
+}
+
 .flight-list {
   margin: 0;
   padding: 0;

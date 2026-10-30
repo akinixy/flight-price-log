@@ -4,6 +4,7 @@
   var HOSTNAME = "flights.ctrip.com";
   var LIST_PATH_PREFIX = "/online/list/";
   var SCRIPT_MARKER = "GlobalSearchCriteria";
+  var SETTINGS_KEY = "ctripSettings";
   var LOG_PREFIX = "[航班价格记录]";
 
   var DEBOUNCE_MS = 2000;
@@ -33,6 +34,7 @@
   var autoCollectPasses = 0;
   var autoCollectStartedAt = 0;
   var autoCollectStopped = false;
+  var autoCollectEnabled = true;
   var pageToken = 0;
   // 记录每个航班最后一次出现在页面里的轮次，用于清理已售罄/下架的航班。
   var evalGeneration = 0;
@@ -109,7 +111,12 @@
         .catch(function () {})
         .then(function () {
           // 首批航班出现后主动滚动；后续轮次由 autoCollectAll 自己串联。
-          if (lastSaved && autoCollectPasses === 0 && !autoCollectStopped) {
+          if (
+            autoCollectEnabled &&
+            lastSaved &&
+            autoCollectPasses === 0 &&
+            !autoCollectStopped
+          ) {
             return autoCollectAll();
           }
           return null;
@@ -249,6 +256,7 @@
 
   // 主动滚动列表，触发携程的分批渲染；一轮没滚完时从顶部再来一轮。
   function autoCollectAll() {
+    if (!autoCollectEnabled) return Promise.resolve();
     if (autoscrollRunning || autoCollectStopped) return Promise.resolve();
     if (autoCollectPasses >= AUTO_MAX_PASSES) return Promise.resolve();
     if (!window.CtripAutoScroll) return Promise.resolve();
@@ -396,8 +404,41 @@
     if (!location.pathname.startsWith(LIST_PATH_PREFIX)) return;
 
     lastUrl = location.href;
-    startObservation();
-    watchUrl();
+
+    function start() {
+      startObservation();
+      watchUrl();
+    }
+
+    try {
+      chrome.storage.local.get(SETTINGS_KEY).then(
+        function (data) {
+          var settings =
+            data && data[SETTINGS_KEY] ? data[SETTINGS_KEY] : {};
+          autoCollectEnabled = settings.autoCollect !== false;
+          start();
+        },
+        start
+      );
+    } catch (error) {
+      start();
+    }
+
+    chrome.storage.onChanged.addListener(function (changes, areaName) {
+      if (areaName && areaName !== "local") return;
+      if (!changes || !changes[SETTINGS_KEY]) return;
+
+      var settings = changes[SETTINGS_KEY].newValue || {};
+      autoCollectEnabled = settings.autoCollect !== false;
+      if (
+        autoCollectEnabled &&
+        lastSaved &&
+        autoCollectPasses === 0 &&
+        !autoCollectStopped
+      ) {
+        autoCollectAll();
+      }
+    });
   }
 
   init();
