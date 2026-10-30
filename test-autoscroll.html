@@ -181,7 +181,7 @@
     assertEqual("滚动中多次回调", batches.length >= 3, true);
 
     step("6-user-interrupt");
-    // 6. 用户操作优先：采集过程中用户滚动页面应立即让出控制权。
+    // 6. 用户操作优先：采集过程中用户滚动页面应立即让出控制权，且不拉回原位。
     var userScroller = buildScroller({ total: 40, batch: 4 });
     var userRun = CtripAutoScroll.collect({
       target: userScroller,
@@ -192,10 +192,11 @@
       maxRounds: 40,
     });
     await wait(30);
+    userScroller.scrollTop = 37;
     window.dispatchEvent(new WheelEvent("wheel", { deltaY: 120 }));
     var userOutcome = await userRun;
     assertEqual("用户操作后中断", userOutcome.stopped, "user-interrupted");
-    assertEqual("中断后恢复滚动位置", userScroller.scrollTop, 0);
+    assertEqual("中断后不拉回滚动位置", userScroller.scrollTop, 37);
 
     step("7-static");
     // 7. 没有新增内容时尽快结束。
@@ -213,8 +214,9 @@
     assertEqual("静态列表提前结束", staticOutcome.stopped, "idle");
 
     step("8-external-stop");
-    // 8. URL 变化等外部中断信号生效。
+    // 8. URL 变化等外部中断信号生效，且不拉回滚动位置。
     var interruptScroller = buildScroller();
+    interruptScroller.scrollTop = 25;
     var interrupted = await CtripAutoScroll.collect({
       target: interruptScroller,
       listNode: interruptScroller,
@@ -226,7 +228,7 @@
       shouldStop: function () { return true; },
     });
     assertEqual("外部中断时停止", interrupted.stopped, "interrupted");
-    assertEqual("外部中断时恢复滚动位置", interruptScroller.scrollTop, 0);
+    assertEqual("外部中断时不拉回滚动位置", interruptScroller.scrollTop, 25);
 
     step("9-max-rounds");
     // 9. 轮数上限生效。
@@ -243,6 +245,26 @@
     assertEqual("达到轮数上限", capped.stopped, "max-rounds");
 
     step("10-describe");
+    // 9b. 总时长预算生效，正常结束仍恢复滚动位置（用假时钟避免虚拟时间不稳定）。
+    var budgetScroller = buildScroller({ total: 400, batch: 4, delayMs: 10 });
+    var fakeClock = 0;
+    var budgetOutcome = await CtripAutoScroll.collect({
+      target: budgetScroller,
+      listNode: budgetScroller,
+      count: function () { return itemCount(budgetScroller); },
+      stepTimeoutMs: 30,
+      idleRounds: 10,
+      maxRounds: 100,
+      maxDurationMs: 50,
+      now: function () {
+        fakeClock += 30;
+        return fakeClock;
+      },
+      respectUserInput: false,
+    });
+    assertEqual("达到总时长预算", budgetOutcome.stopped, "timeout");
+    assertEqual("预算结束恢复滚动位置", budgetScroller.scrollTop, 0);
+
     // 10. 描述滚动容器，便于在真实页面排查。
     var described = CtripAutoScroll.describeTarget(scroller);
     assertEqual("描述包含标签名", described.indexOf("div") === 0, true);

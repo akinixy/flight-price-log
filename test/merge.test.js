@@ -89,9 +89,9 @@ test("validateSnapshot: 拒绝空航班数组", () => {
   assertRejected(CtripStore.validateSnapshot(makeSnapshot({ flights: [] })));
 });
 
-test("validateSnapshot: 拒绝超过 60 条航班", () => {
+test("validateSnapshot: 拒绝超过 200 条航班", () => {
   const flights = [];
-  for (let i = 0; i < 61; i += 1) {
+  for (let i = 0; i < 201; i += 1) {
     flights.push(makeFlight({ no: "MU" + (5000 + i), price: 500 + i }));
   }
   assertRejected(
@@ -287,4 +287,48 @@ test("mergeSnapshot: 更新时保留 createdAt 并刷新 updatedAt", () => {
   assert.equal(entry.createdAt, t0);
   assert.equal(entry.updatedAt, now);
   assert.equal(entry.originName, "宜昌市", "刷新快照字段");
+});
+
+test("routeKey 生成存储键", () => {
+  assert.equal(CtripStore.routeKey(makeSnapshot()), KEY);
+});
+
+test("shouldIgnoreSnapshot 只忽略删除/清空之前打开的页面", () => {
+  assert.equal(
+    CtripStore.shouldIgnoreSnapshot(1000, KEY, undefined, undefined),
+    false
+  );
+  assert.equal(CtripStore.shouldIgnoreSnapshot(1000, KEY, 2000, undefined), true);
+  assert.equal(
+    CtripStore.shouldIgnoreSnapshot(3000, KEY, 2000, undefined),
+    false
+  );
+  assert.equal(CtripStore.shouldIgnoreSnapshot(1000, KEY, undefined, 2000), true);
+  assert.equal(
+    CtripStore.shouldIgnoreSnapshot(3000, KEY, undefined, 2000),
+    false
+  );
+  assert.equal(
+    CtripStore.shouldIgnoreSnapshot(undefined, KEY, 2000, 2000),
+    false
+  );
+});
+
+test("mergeSnapshot 限制路线总数并淘汰最久未更新", () => {
+  const routes = {};
+  for (let i = 0; i < CtripStore.MAX_ROUTES; i += 1) {
+    routes["oneway:OLD" + i] = { updatedAt: i };
+  }
+
+  const now = t0 + 100000;
+  const result = CtripStore.mergeSnapshot(
+    routes,
+    makeSnapshot({ t: now }),
+    now
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(Object.keys(result.routes).length, CtripStore.MAX_ROUTES);
+  assert.ok(result.routes[KEY], "当前航线保留");
+  assert.ok(!result.routes["oneway:OLD0"], "最久未更新的被淘汰");
 });

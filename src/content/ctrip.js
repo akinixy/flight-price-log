@@ -11,9 +11,12 @@
   // 单步最长等待；正常情况下由内容变化事件提前结束。
   var AUTOSCROLL_STEP_TIMEOUT_MS = 2500;
   var AUTOSCROLL_MAX_ROUNDS = 60;
+  var AUTOSCROLL_MAX_DURATION_MS = 45000;
   var AUTOSCROLL_IDLE_ROUNDS = 2;
 
   var lastUrl = typeof location !== "undefined" ? location.href : "";
+  // 本页面加载时间：后台用它判断快照是否来自删除/清空之前打开的页面。
+  var pageStartedAt = Date.now();
   // 页面停留期间已经见过的航班；滚动分批渲染时只增不减。
   var accumulated = null;
   // 最近一次成功保存的快照，用于判断是否有新数据。
@@ -24,6 +27,10 @@
   var urlTimer = null;
   var autoscrollRunning = false;
   var autoCollected = false;
+  // 记录每个航班最后一次出现在页面里的轮次，用于清理已售罄/下架的航班。
+  var evalGeneration = 0;
+  var seenGeneration = Object.create(null);
+  var maxDomItems = 0;
   var loggedReasons = Object.create(null);
 
   // 控制台同一种原因只提示一次，避免 DOM 频繁变化时刷屏。
@@ -60,6 +67,7 @@
       result = chrome.runtime.sendMessage({
         type: "RECORD_SNAPSHOT",
         payload: snapshot,
+        pageStartedAt: pageStartedAt,
       });
     } catch (error) {
       // 扩展被重载后内容脚本上下文失效，忽略即可。
@@ -124,11 +132,46 @@
 
     if (!result || !result.ok) return false;
 
+    evalGeneration += 1;
+    var incoming = result.snapshot.flights || [];
+    for (var i = 0; i < incoming.length; i += 1) {
+      seenGeneration[incoming[i].no + "|" + incoming[i].departTime] =
+        evalGeneration;
+    }
+    if (incoming.length > maxDomItems) maxDomItems = incoming.length;
+
     var merged = CtripParser.mergeSnapshots(accumulated, result.snapshot);
     if (CtripParser.isSameSnapshot(accumulated, merged)) return false;
 
     accumulated = merged;
     return true;
+  }
+
+  // 采集结束后，用最后一轮页面数据清理已经不在页面上的航班（售罄/下架）。
+  // 如果最终 DOM 条目远少于曾见过的最大条目数，可能是虚拟列表，放弃清理。
+  function pruneStaleFlights() {
+    if (!accumulated) return 0;
+
+    var domItems = document.querySelectorAll(
+      ".flight-list.root-flights .flight-item"
+    ).length;
+    if (maxDomItems > 0 && domItems < Math.max(1, Math.floor(maxDomItems * 0.8))) {
+      return 0;
+    }
+
+    var before = accumulated.flights.length;
+    var kept = CtripParser.pruneFlights(
+      accumulated.flights,
+      seenGeneration,
+      evalGeneration
+    );
+    if (!kept.length || kept.length === before) return 0;
+
+    var rebuilt = CtripParser.rebuildSnapshot(accumulated, kept);
+    if (!rebuilt) return 0;
+
+    accumulated = rebuilt;
+    return before - kept.length;
   }
 
   // 把已合并的结果发给后台；只有确实变化且保存成功才更新 lastSaved。
@@ -185,6 +228,7 @@
       },
       stepTimeoutMs: AUTOSCROLL_STEP_TIMEOUT_MS,
       maxRounds: AUTOSCROLL_MAX_ROUNDS,
+      maxDurationMs: AUTOSCROLL_MAX_DURATION_MS,
       idleRounds: AUTOSCROLL_IDLE_ROUNDS,
       shouldStop: function () {
         return location.href !== lastUrl;
@@ -200,13 +244,17 @@
     })
       .then(function (summary) {
         autoscrollRunning = false;
+        // 让最后一轮 DOM 进入累积并标记 seen，再清理已经消失的航班。
+        mergeCurrent();
+        var pruned = summary.stopped === "idle" ? pruneStaleFlights() : 0;
         console.log(
           LOG_PREFIX +
             " 自动滚动采集结束：" +
             JSON.stringify(summary) +
             "，已记录航班 " +
             (accumulated ? accumulated.flights.length : 0) +
-            " 条"
+            " 条" +
+            (pruned ? "（清理 " + pruned + " 条已不在页面的航班）" : "")
         );
         return flush();
       })
@@ -222,6 +270,9 @@
     lastSaved = null;
     scriptTexts = null;
     autoCollected = false;
+    evalGeneration = 0;
+    seenGeneration = Object.create(null);
+    maxDomItems = 0;
     stopObservation();
     startObservation();
   }

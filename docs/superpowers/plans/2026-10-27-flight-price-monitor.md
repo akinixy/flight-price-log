@@ -29,7 +29,7 @@
 - v1 只处理中国大陆国内单程（`flightWay === "S"`，出发/到达国家 ID 均为 1）；国际、港澳台、往返、多程跳过。
 - URL 是日期和航线代码的唯一事实来源；内联 `GlobalSearchCriteria` 只有在日期和城市代码都与 URL 一致时，才提供中文名、国家 ID 和 flightWay。
 - 存储键：`oneway:ORIGIN-DEST:YYYY-MM-DD:cabin`；舱位取自 URL 的 `cabin`，统一小写，缺失为 `unknown`。
-- 合并规则：同一航线 30 分钟内只保留一个历史点；历史最多 1000 点；完整航班明细最多 60 条，只保留在 `latest`。
+- 合并规则：同一航线 30 分钟内只保留一个历史点；航线总数最多 100 条，超出淘汰最久未更新；历史最多 1000 点；完整航班明细最多 200 条，只保留在 `latest`。
 - 不弹通知、不后台定时查询、不自动打开页面。
 - 不自动执行 `git commit`；如果用户要求提交，使用 `commit-commands:commit`，一次只提交当前任务相关文件。
 - 本机 Edge 路径：`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`；浏览器测试统一通过 `node tools/run-browser-test.js <html>` 运行。
@@ -253,7 +253,7 @@ node tools/run-browser-test.js test/parser-test.html
   - 航空公司：每个 `.airline-name` 的直接文本节点拼接、去重、`/` 连接。
   - 时间：`.depart-box .time`、`.arrive-box .time` 中第一个 `\d{1,2}:\d{2}`；到达时间若同元素内出现 `+N天`，追加 `+N`。
   - 中转：`.arrow-transfer span` 匹配 `转\s*(\d+)\s*次`，否则 0。
-  - 按 `no|departTime` 去重；按价格升序、起飞时间升序；最多 60 条。
+  - 按 `no|departTime` 去重；按价格升序、起飞时间升序；最多 200 条。
 
 - [ ] **Step 4: 实现 `extractSnapshot`、`isSameSnapshot`、`shouldUpdate`**：
   - `extractSnapshot` 先 `buildPageContext`，失败原样返回；`parseFlights` 为空返回 `{ ok: false, reason: "no-flights" }`；最低价取排序后的第一项；`minFlightNo` 取该项 `no` 的第一段；`t = Date.now()`。
@@ -299,7 +299,7 @@ node --test test/merge.test.js
 预期：FAIL，`Cannot find module '../src/shared/merge.js'`。
 
 - [ ] **Step 3: 实现 `src/shared/merge.js`**（UMD，同时设置 `globalThis.CtripStore` 和 `module.exports`）：
-  - `validateSnapshot` 按设计文档字段逐项校验：`flightWay === "oneway"`、三字码大写、`departDate` 格式、`cabin` 小写、`currency === "CNY"`、`url` 以 `https://flights.ctrip.com/` 开头、`t`/`minPrice` 正整数、`flights` 1–60 条且每条字段合法、`minPrice === Math.min(...prices)`。
+  - `validateSnapshot` 按设计文档字段逐项校验：`flightWay === "oneway"`、三字码大写、`departDate` 格式、`cabin` 小写、`currency === "CNY"`、`url` 以 `https://flights.ctrip.com/` 开头、`t`/`minPrice` 正整数、`flights` 1–200 条且每条字段合法、`minPrice === Math.min(...prices)`。
   - `mergeSnapshot` 先校验；键由 `oneway:ORIGIN-DEST:departDate:cabin` 生成；30 分钟窗口内替换最后一个历史点并更新 `latest`，否则追加；超过 1000 点从头部截断；保留 `createdAt`，更新 `updatedAt`；`latest = { t, minPrice, minFlightNo, flights }`。
 
 - [ ] **Step 4: 运行测试确认通过**：
@@ -352,7 +352,7 @@ node --check src/background.js
   - `reset()`：URL 变化时清空 `accumulated`、`lastSaved`、`scriptTexts`，断开并重新开始观察。
   - 启动：`document_idle` 时若 `location.hostname === "flights.ctrip.com"` 且 `location.pathname.startsWith("/online/list/")`，监听 `document.documentElement` 的 `childList + subtree` 变化，并每 1 秒比较 `location.href`。
   - 不设采集结束时间：页面停留期间持续观察。
-  - 首批数据保存成功后调用 `autoCollectAll()`：用 `CtripAutoScroll.collect` 按屏幕高度逐步下滚；等待由 MutationObserver（列表新增节点）和 ResizeObserver（高度变化）驱动，`stepTimeoutMs` 2500 只作兜底；滚到底且连续 2 轮不增长时停止（最多 60 轮）；`onBatch` 只调用 `mergeCurrent()` 合并到内存，结束后统一 `flush()` 一次；用户操作（wheel/touchstart/pointerdown/keydown）会中断采集；每次页面（或 URL 变化后）只主动采集一次。控制台打印 `[航班价格记录]` 开头的开始/批次/结束日志。
+  - 首批数据保存成功后调用 `autoCollectAll()`：用 `CtripAutoScroll.collect` 按屏幕高度逐步下滚；等待由 MutationObserver（列表新增节点）和 ResizeObserver（高度变化）驱动，`stepTimeoutMs` 2500 只作兜底；滚到底且连续 2 轮不增长时停止（最多 60 轮、总时长 45 秒）；`onBatch` 只调用 `mergeCurrent()` 合并到内存，结束后统一 `flush()` 一次；用户操作（wheel/touchstart/pointerdown/keydown）会中断采集；每次页面（或 URL 变化后）只主动采集一次。控制台打印 `[航班价格记录]` 开头的开始/批次/结束日志。
   - 任何跳过或解析失败只在控制台用 `[航班价格记录]` 前缀输出一次，不写入数据。
 - [ ] **Step 2: 在 `manifest.json` 增加**：
 

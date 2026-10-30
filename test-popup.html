@@ -498,6 +498,12 @@
             !!store.ctripRoutes &&
             !Object.prototype.hasOwnProperty.call(store.ctripRoutes, routeAKey)
         );
+        check(
+          "删除时写入墓碑时间",
+          !!store &&
+            !!store.ctripDeleted &&
+            typeof store.ctripDeleted[routeAKey] === "number"
+        );
       }
 
       // 6. 清空全部数据：两次点击确认。
@@ -515,6 +521,16 @@
 
         var emptyState = document.querySelector(".empty-state");
         check("清空后显示空状态", !!emptyState);
+        check(
+          "清空时写入清空时间",
+          !!store && typeof store.ctripClearedAt === "number"
+        );
+        check(
+          "清空时重置墓碑",
+          !!store &&
+            !!store.ctripDeleted &&
+            Object.keys(store.ctripDeleted).length === 0
+        );
         check(
           "空状态文案正确",
           textOf(emptyState) === "打开携程航班列表页后，这里会自动出现价格记录"

@@ -2,6 +2,8 @@
   "use strict";
 
   var ROUTES_KEY = "ctripRoutes";
+  var DELETED_KEY = "ctripDeleted";
+  var CLEARED_KEY = "ctripClearedAt";
   var CONFIRM_RESET_MS = 3000;
   var FLIGHT_LIMIT = 10;
   var SORT_MODES = [
@@ -458,7 +460,17 @@
     });
 
     try {
-      await chrome.storage.local.set({ ctripRoutes: next });
+      // 记录删除时间，避免仍打开的携程页面把这条航线重新写回来。
+      var stored = await chrome.storage.local.get(DELETED_KEY);
+      var deleted =
+        stored && stored[DELETED_KEY] ? stored[DELETED_KEY] : {};
+      var nextDeleted = Object.assign({}, deleted);
+      nextDeleted[key] = Date.now();
+
+      var payload = {};
+      payload[ROUTES_KEY] = next;
+      payload[DELETED_KEY] = nextDeleted;
+      await chrome.storage.local.set(payload);
     } catch (error) {
       showError(error);
       return;
@@ -485,7 +497,12 @@
     resetClearConfirm();
 
     try {
-      await chrome.storage.local.set({ ctripRoutes: {} });
+      // 清空时间之前的页面快照不再写入，避免已打开的页面把数据带回来。
+      var payload = {};
+      payload[ROUTES_KEY] = {};
+      payload[DELETED_KEY] = {};
+      payload[CLEARED_KEY] = Date.now();
+      await chrome.storage.local.set(payload);
     } catch (error) {
       showError(error);
       return;

@@ -14,7 +14,8 @@
 
   var THROTTLE_MS = 1800000;
   var MAX_HISTORY = 1000;
-  var MAX_FLIGHTS = 60;
+  var MAX_FLIGHTS = 200;
+  var MAX_ROUTES = 100;
 
   var CODE_RE = /^[A-Z]{3}$/;
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -149,8 +150,32 @@
     );
   }
 
-  function copyFlights(flights) {
-    var copy = [];
+  // 页面在删除/清空之前就打开了，它随后发来的快照不应把记录写回来。
+  function shouldIgnoreSnapshot(pageStartedAt, key, clearedAt, deletedAt) {
+    if (
+      typeof pageStartedAt !== "number" ||
+      !isFinite(pageStartedAt)
+    ) {
+      return false;
+    }
+    if (
+      typeof clearedAt === "number" &&
+      isFinite(clearedAt) &&
+      pageStartedAt <= clearedAt
+    ) {
+      return true;
+    }
+    if (
+      typeof deletedAt === "number" &&
+      isFinite(deletedAt) &&
+      pageStartedAt <= deletedAt
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function copyFlights(flights) {    var copy = [];
 
     for (var i = 0; i < flights.length; i += 1) {
       var flight = flights[i];
@@ -243,13 +268,37 @@
     }
     nextRoutes[key] = entry;
 
+    // 控制总路线数，超出时淘汰最久未更新的航线（保留当前这条）。
+    while (Object.keys(nextRoutes).length > MAX_ROUTES) {
+      var allKeys = Object.keys(nextRoutes);
+      var oldestKey = null;
+      var oldestAt = Infinity;
+      for (var j = 0; j < allKeys.length; j += 1) {
+        var candidate = allKeys[j];
+        if (candidate === key) continue;
+        var updatedAt =
+          nextRoutes[candidate] && typeof nextRoutes[candidate].updatedAt === "number"
+            ? nextRoutes[candidate].updatedAt
+            : 0;
+        if (updatedAt < oldestAt) {
+          oldestAt = updatedAt;
+          oldestKey = candidate;
+        }
+      }
+      if (!oldestKey) break;
+      delete nextRoutes[oldestKey];
+    }
+
     return { ok: true, routes: nextRoutes, result: result };
   }
 
   return {
     THROTTLE_MS: THROTTLE_MS,
     MAX_HISTORY: MAX_HISTORY,
+    MAX_ROUTES: MAX_ROUTES,
+    routeKey: routeKey,
     validateSnapshot: validateSnapshot,
+    shouldIgnoreSnapshot: shouldIgnoreSnapshot,
     mergeSnapshot: mergeSnapshot,
   };
 });

@@ -251,9 +251,9 @@
     );
     assertEqual("重复卡去重", duplicateFlights.length, 1);
 
-    // 场景 11：最多保留 60 条，且为最便宜的 60 条
+    // 场景 11：最多保留 200 条，且为最便宜的 200 条
     var manyCards = [];
-    for (var m = 0; m < 65; m += 1) {
+    for (var m = 0; m < 205; m += 1) {
       manyCards.push(
         buildFlightCard({
           priceText: "¥" + (100 + m) + " 起",
@@ -265,9 +265,9 @@
       );
     }
     var capped = CtripParser.parseFlights(buildDoc(manyCards));
-    assertEqual("航班上限条数", capped.length, 60);
+    assertEqual("航班上限条数", capped.length, 200);
     assertEqual("上限保留最低价", capped[0].price, 100);
-    assertEqual("上限第 60 条", capped[59].price, 159);
+    assertEqual("上限第 200 条", capped[199].price, 299);
 
     // 场景 11b：通程航班（.plane-No 文本带航司前缀）
     var throughCard =
@@ -506,7 +506,7 @@
     assertEqual("价格刷新不增加航班", repricedMerge.flights.length, 2);
     assertEqual("价格刷新取最新价", repricedMerge.minPrice, 480);
 
-    // 场景 16b：合并后仍受 60 条上限约束，保留最便宜的
+    // 场景 16b：合并后仍受 200 条上限约束
     var manyBase = clone(snapshot);
     manyBase.flights = [];
     manyBase.minPrice = 100;
@@ -536,8 +536,38 @@
       });
     }
     var cappedMerge = CtripParser.mergeSnapshots(manyBase, moreCards);
-    assertEqual("累积合并上限 60", cappedMerge.flights.length, 60);
+    assertEqual("累积合并保留 65 条", cappedMerge.flights.length, 65);
     assertEqual("累积合并保留更便宜的新航班", cappedMerge.flights[0].no, "CA9000");
+
+    // 场景 17：按最后看到轮次清理过期航班
+    var seen = {};
+    seen["CA1001|08:00"] = 2;
+    seen["CA1002|09:00"] = 1;
+    var pruneSource = [
+      { no: "CA1001", departTime: "08:00", price: 600 },
+      { no: "CA1002", departTime: "09:00", price: 650 },
+    ];
+    assertEqual(
+      "只保留最新轮次出现的航班",
+      CtripParser.pruneFlights(pruneSource, seen, 2).map(function (f) { return f.no; }),
+      ["CA1001"]
+    );
+    assertEqual(
+      "旧轮次航班被清理",
+      CtripParser.pruneFlights(pruneSource, seen, 1).map(function (f) { return f.no; }),
+      ["CA1002"]
+    );
+    assertEqual("空 seen 全部清理", CtripParser.pruneFlights(pruneSource, {}, 2).length, 0);
+
+    // 场景 18：重建快照会重算最低价并排序
+    var rebuiltSnapshot = CtripParser.rebuildSnapshot(snapshot, [
+      { no: "CA2000", airline: "中国国航", departTime: "10:00", arriveTime: "12:00", transfers: 0, price: 700 },
+      { no: "CA2001", airline: "中国国航", departTime: "08:00", arriveTime: "10:00", transfers: 0, price: 450 },
+    ]);
+    assertEqual("重建快照航班数", rebuiltSnapshot.flights.length, 2);
+    assertEqual("重建快照最低价", rebuiltSnapshot.minPrice, 450);
+    assertEqual("重建快照最低航班", rebuiltSnapshot.minFlightNo, "CA2001");
+    assertEqual("重建空快照返回 null", CtripParser.rebuildSnapshot(snapshot, []), null);
   } catch (error) {
     fatal = error && error.message ? error.message : String(error);
   }

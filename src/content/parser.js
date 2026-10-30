@@ -15,7 +15,7 @@
   var CABIN_RE = /^[a-z0-9_]+$/;
   var CANONICAL_ORIGIN = "https://flights.ctrip.com";
   var SEARCH_CRITERIA_MARKER = "GlobalSearchCriteria";
-  var MAX_FLIGHTS = 60;
+  var MAX_FLIGHTS = 200;
 
   var SELECTORS = {
     list: ".flight-list.root-flights",
@@ -391,6 +391,38 @@
     });
   }
 
+  function flightIdentity(flight) {
+    return flight.no + "|" + flight.departTime;
+  }
+
+  // 只保留在指定轮次仍然出现在页面里的航班，用于清理已售罄/下架的航班。
+  function pruneFlights(flights, seenGeneration, generation) {
+    var kept = [];
+    var list = Array.isArray(flights) ? flights : [];
+
+    for (var i = 0; i < list.length; i += 1) {
+      var flight = list[i];
+      var seen = seenGeneration && seenGeneration[flightIdentity(flight)];
+      if (seen === generation) kept.push(flight);
+    }
+
+    return kept;
+  }
+
+  function rebuildSnapshot(snapshot, flights) {
+    var list = Array.isArray(flights) ? flights.slice() : [];
+    if (!snapshot || !list.length) return null;
+
+    list.sort(compareFlights);
+    list = list.slice(0, MAX_FLIGHTS);
+    var cheapest = list[0];
+    return Object.assign({}, snapshot, {
+      minPrice: cheapest.price,
+      minFlightNo: cheapest.no.split("/")[0],
+      flights: list,
+    });
+  }
+
   function parseSearchCriteria(scriptTexts) {
     if (!Array.isArray(scriptTexts)) return null;
 
@@ -515,5 +547,7 @@
     isSameSnapshot: isSameSnapshot,
     shouldUpdate: shouldUpdate,
     mergeSnapshots: mergeSnapshots,
+    pruneFlights: pruneFlights,
+    rebuildSnapshot: rebuildSnapshot,
   };
 });

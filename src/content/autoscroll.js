@@ -12,6 +12,7 @@
   // 单步最长等待时间：内容靠 MutationObserver / ResizeObserver 驱动，这里是兜底上限。
   var DEFAULT_STEP_TIMEOUT_MS = 2500;
   var DEFAULT_MAX_ROUNDS = 60;
+  var DEFAULT_MAX_DURATION_MS = 45000;
   var DEFAULT_IDLE_ROUNDS = 2;
   var DEFAULT_STEP_RATIO = 0.9;
   var USER_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"];
@@ -195,9 +196,11 @@
       };
     var stepTimeoutMs = options.stepTimeoutMs || options.settleMs || DEFAULT_STEP_TIMEOUT_MS;
     var maxRounds = options.maxRounds || DEFAULT_MAX_ROUNDS;
+    var maxDurationMs = options.maxDurationMs || DEFAULT_MAX_DURATION_MS;
     var idleRounds = options.idleRounds || DEFAULT_IDLE_ROUNDS;
     var stepRatio = options.stepRatio || DEFAULT_STEP_RATIO;
     var respectUserInput = options.respectUserInput !== false;
+    var now = typeof options.now === "function" ? options.now : Date.now;
     var shouldStop =
       options.shouldStop ||
       function () {
@@ -207,6 +210,7 @@
     var onBatch = options.onBatch || function () {};
 
     var originalTop = target ? target.scrollTop : 0;
+    var startedAt = now();
     var rounds = 0;
     var idle = 0;
     var userInterrupted = false;
@@ -241,6 +245,10 @@
         }
         if (shouldStop()) {
           result = { rounds: rounds, count: lastCount, stopped: "interrupted" };
+          break;
+        }
+        if (now() - startedAt >= maxDurationMs) {
+          result = { rounds: rounds, count: lastCount, stopped: "timeout" };
           break;
         }
 
@@ -300,7 +308,10 @@
       disposeInteraction();
     }
 
-    restore();
+    // 用户操作或页面导航打断了采集时，滚动条已经被用户/新页面接管，不能再拉回去。
+    if (result.stopped !== "user-interrupted" && result.stopped !== "interrupted") {
+      restore();
+    }
     return result;
   }
 
