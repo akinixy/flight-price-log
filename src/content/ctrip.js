@@ -214,13 +214,20 @@
 
     autoscrollRunning = true;
     autoCollected = true;
-    var target = CtripAutoScroll.findScrollTarget(list);
+    var targets = CtripAutoScroll.findScrollTargets(list);
     console.log(
-      LOG_PREFIX + " 自动滚动采集开始，容器：" + CtripAutoScroll.describeTarget(target)
+      LOG_PREFIX +
+        " 自动滚动采集开始，容器：" +
+        targets
+          .map(function (target) {
+            return CtripAutoScroll.describeTarget(target);
+          })
+          .join(" | ")
     );
 
     return CtripAutoScroll.collect({
-      target: target,
+      target: targets[0] || null,
+      targets: targets,
       listNode: list,
       count: function () {
         return document.querySelectorAll(".flight-list.root-flights .flight-item")

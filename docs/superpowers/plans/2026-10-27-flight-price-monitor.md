@@ -352,7 +352,7 @@ node --check src/background.js
   - `reset()`：URL 变化时清空 `accumulated`、`lastSaved`、`scriptTexts`，断开并重新开始观察。
   - 启动：`document_idle` 时若 `location.hostname === "flights.ctrip.com"` 且 `location.pathname.startsWith("/online/list/")`，监听 `document.documentElement` 的 `childList + subtree` 变化，并每 1 秒比较 `location.href`。
   - 不设采集结束时间：页面停留期间持续观察。
-  - 首批数据保存成功后调用 `autoCollectAll()`：用 `CtripAutoScroll.collect` 按屏幕高度逐步下滚；等待由 MutationObserver（列表新增节点）和 ResizeObserver（高度变化）驱动，`stepTimeoutMs` 3000 只作兜底；滚到底且连续 3 轮不增长时停止（最多 60 轮、总时长 60 秒）；`onBatch` 只调用 `mergeCurrent()` 合并到内存，结束后统一 `flush()` 一次；用户操作（wheel/touchstart/pointerdown/keydown）会中断采集；每次页面（或 URL 变化后）只主动采集一次。控制台打印 `[航班价格记录]` 开头的开始/批次/结束日志。
+  - 首批数据保存成功后调用 `autoCollectAll()`：用 `CtripAutoScroll.collect` 按屏幕高度逐步下滚；等待由 MutationObserver（列表新增节点）和 ResizeObserver（高度变化）驱动，`stepTimeoutMs` 3000 只作兜底；滚到底且连续 3 轮不增长时停止（最多 60 轮、总时长 60 秒）；滚动目标同时包括列表的可滚动祖先、内部包含航班卡片的滚动容器和文档滚动元素；`onBatch` 只调用 `mergeCurrent()` 合并到内存，结束后统一 `flush()` 一次；用户操作（wheel/touchstart/pointerdown/keydown）会中断采集；每次页面（或 URL 变化后）只主动采集一次。控制台打印 `[航班价格记录]` 开头的开始/批次/结束日志。
   - 任何跳过或解析失败只在控制台用 `[航班价格记录]` 前缀输出一次，不写入数据。
 - [ ] **Step 2: 在 `manifest.json` 增加**：
 

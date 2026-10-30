@@ -21,30 +21,60 @@
     return !!node && node.scrollHeight > node.clientHeight + 20;
   }
 
-  // 找到真正承载列表滚动的容器：向上取第一个可滚动的祖先，找不到就用文档滚动元素。
-  function findScrollTarget(node) {
-    var current = node;
-
-    while (current && current.nodeType === 1) {
-      if (isScrollable(current)) {
-        var view = current.ownerDocument && current.ownerDocument.defaultView;
-        var style = null;
-        try {
-          style = view ? view.getComputedStyle(current) : null;
-        } catch (error) {
-          style = null;
-        }
-        if (style && /(auto|scroll)/.test(style.overflowY || "")) {
-          return current;
-        }
-      }
-      current = current.parentElement;
-    }
-
+  // 收集列表相关的所有可滚动容器：祖先、列表内部的滚动容器、文档滚动元素。
+  // 携程可能把航班列表放进固定高度的内层滚动区域，只滚动 <html> 不会触发后续加载。
+  function findScrollTargets(node) {
     var doc =
       (node && node.ownerDocument) ||
       (typeof document !== "undefined" ? document : null);
-    return doc ? doc.scrollingElement || doc.documentElement : null;
+    var found = [];
+
+    function add(el) {
+      if (!el || !isScrollable(el) || found.indexOf(el) !== -1) return;
+      try {
+        var rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+      } catch (error) {
+        // 忽略无布局信息的节点。
+      }
+      found.push(el);
+    }
+
+    var current = node;
+    while (current && current.nodeType === 1) {
+      add(current);
+      current = current.parentElement;
+    }
+
+    var scope = null;
+    try {
+      scope = node && node.closest ? node.closest(".result-wrapper") : null;
+    } catch (error) {
+      scope = null;
+    }
+    if (scope && scope.querySelectorAll) {
+      var descendants = scope.querySelectorAll("*");
+      for (var i = 0; i < descendants.length; i += 1) {
+        var candidate = descendants[i];
+        // 只收包含航班卡片的容器，避免把页面里的下拉框、广告位也算进去。
+        if (candidate.querySelector && candidate.querySelector(".flight-item")) {
+          add(candidate);
+        }
+      }
+    }
+
+    if (doc && doc.scrollingElement) add(doc.scrollingElement);
+
+    // 没有任何可滚动容器时保留文档滚动元素，维持旧行为。
+    if (!found.length) {
+      var fallback = doc ? doc.scrollingElement || doc.documentElement : null;
+      if (fallback) found.push(fallback);
+    }
+    return found;
+  }
+
+  function findScrollTarget(node) {
+    return findScrollTargets(node)[0] || null;
   }
 
   function describeTarget(target) {
@@ -163,9 +193,17 @@
         mutationObserver.observe(listNode, { childList: true, subtree: true });
       }
       // 有些渲染只改变容器高度而不新增节点。
-      if (typeof ResizeObserver === "function" && target) {
+      var resizeTargets =
+        Array.isArray(options.targets) && options.targets.length
+          ? options.targets
+          : target
+          ? [target]
+          : [];
+      if (typeof ResizeObserver === "function" && resizeTargets.length) {
         resizeObserver = new ResizeObserver(check);
-        resizeObserver.observe(target);
+        for (var r = 0; r < resizeTargets.length; r += 1) {
+          resizeObserver.observe(resizeTargets[r]);
+        }
       }
 
       // 已经增长了就立即返回，不用等第一个事件。
@@ -203,13 +241,25 @@
   // 被 shouldStop 中断，或用户开始自己操作页面。
   // 每轮调用 onRound；发现新内容时调用 onBatch；结束时恢复原始滚动位置。
   async function collect(options) {
-    var target = options.target;
+    var targets =
+      Array.isArray(options.targets) && options.targets.length
+        ? options.targets.filter(function (t) {
+            return !!t;
+          })
+        : options.target
+        ? [options.target]
+        : [];
+    var target = targets[0] || null;
     var listNode = options.listNode || target;
     var count = options.count;
     var measure =
       options.measure ||
       function () {
-        return (target ? target.scrollHeight : 0) + count();
+        var height = 0;
+        for (var i = 0; i < targets.length; i += 1) {
+          height += targets[i].scrollHeight || 0;
+        }
+        return height + count();
       };
     var stepTimeoutMs = options.stepTimeoutMs || options.settleMs || DEFAULT_STEP_TIMEOUT_MS;
     var maxRounds = options.maxRounds || DEFAULT_MAX_ROUNDS;
@@ -226,7 +276,9 @@
     var onRound = options.onRound || function () {};
     var onBatch = options.onBatch || function () {};
 
-    var originalTop = target ? target.scrollTop : 0;
+    var originalTops = targets.map(function (t) {
+      return t.scrollTop;
+    });
     var startedAt = now();
     var rounds = 0;
     var idle = 0;
@@ -239,12 +291,13 @@
     }
 
     function restore() {
-      if (!target) return;
-      try {
-        target.scrollTop = originalTop;
-        target.dispatchEvent(new Event("scroll"));
-      } catch (error) {
-        // 忽略只读滚动容器。
+      for (var i = 0; i < targets.length; i += 1) {
+        try {
+          targets[i].scrollTop = originalTops[i];
+          targets[i].dispatchEvent(new Event("scroll"));
+        } catch (error) {
+          // 忽略只读滚动容器。
+        }
       }
     }
 
@@ -271,7 +324,9 @@
 
         rounds += 1;
         var baseline = measure();
-        scrollStep(target, stepRatio);
+        for (var s = 0; s < targets.length; s += 1) {
+          scrollStep(targets[s], stepRatio);
+        }
 
         var outcome = await waitForGrowth({
           measure: measure,
@@ -279,6 +334,7 @@
           timeoutMs: stepTimeoutMs,
           listNode: listNode,
           target: target,
+          targets: targets,
           isAborted: isAborted,
         });
 
@@ -334,6 +390,7 @@
 
   return {
     findScrollTarget: findScrollTarget,
+    findScrollTargets: findScrollTargets,
     describeTarget: describeTarget,
     scrollStep: scrollStep,
     waitForGrowth: waitForGrowth,

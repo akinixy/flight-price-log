@@ -265,6 +265,45 @@
     assertEqual("达到总时长预算", budgetOutcome.stopped, "timeout");
     assertEqual("预算结束恢复滚动位置", budgetScroller.scrollTop, 0);
 
+    // 9c. 同时识别祖先与列表内部的可滚动容器。
+    var outer = document.createElement("div");
+    outer.style.cssText = "height:120px;overflow-y:auto;";
+    var inner = document.createElement("div");
+    inner.style.cssText = "height:100px;overflow-y:auto;";
+    var innerContent = document.createElement("div");
+    innerContent.style.height = "300px";
+    inner.appendChild(innerContent);
+    var spacer = document.createElement("div");
+    spacer.style.height = "200px";
+    outer.appendChild(inner);
+    outer.appendChild(spacer);
+    document.body.appendChild(outer);
+    var nestedTargets = CtripAutoScroll.findScrollTargets(inner);
+    assertEqual(
+      "识别嵌套滚动容器",
+      nestedTargets.indexOf(inner) >= 0 && nestedTargets.indexOf(outer) >= 0,
+      true
+    );
+    outer.remove();
+
+    var wrapper = document.createElement("div");
+    wrapper.className = "result-wrapper";
+    var innerScroller = document.createElement("div");
+    innerScroller.style.cssText = "height:80px;overflow-y:auto;";
+    var flightItem = document.createElement("div");
+    flightItem.className = "flight-item";
+    flightItem.style.height = "200px";
+    innerScroller.appendChild(flightItem);
+    wrapper.appendChild(innerScroller);
+    document.body.appendChild(wrapper);
+    var descendantTargets = CtripAutoScroll.findScrollTargets(wrapper);
+    assertEqual(
+      "识别列表内部滚动容器",
+      descendantTargets.indexOf(innerScroller) >= 0,
+      true
+    );
+    wrapper.remove();
+
     // 10. 描述滚动容器，便于在真实页面排查。
     var described = CtripAutoScroll.describeTarget(scroller);
     assertEqual("描述包含标签名", described.indexOf("div") === 0, true);
