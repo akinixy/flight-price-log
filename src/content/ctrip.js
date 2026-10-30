@@ -12,7 +12,8 @@
   var AUTOSCROLL_STEP_TIMEOUT_MS = 3000;
   var AUTOSCROLL_MAX_ROUNDS = 60;
   var AUTOSCROLL_MAX_DURATION_MS = 60000;
-  var AUTOSCROLL_IDLE_ROUNDS = 3;
+  // 最后一批航班可能比前面的批次慢很多，给足空闲等待再判定“没有更多”。
+  var AUTOSCROLL_IDLE_ROUNDS = 5;
 
   var lastUrl = typeof location !== "undefined" ? location.href : "";
   // 本页面加载时间：后台用它判断快照是否来自删除/清空之前打开的页面。
