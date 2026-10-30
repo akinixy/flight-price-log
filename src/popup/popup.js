@@ -327,7 +327,6 @@
   function buildEmptyView() {
     var view = el("div", "empty-view");
     view.appendChild(el("p", "empty-state", EMPTY_TEXT));
-    view.appendChild(buildCtripLink("empty-link"));
     return view;
   }
 

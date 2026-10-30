@@ -248,18 +248,13 @@ body {
   margin-bottom: 8px;
 }
 
-.ctrip-link,
-.empty-link {
+.ctrip-link {
   color: #2563eb;
   text-decoration: none;
-}
-
-.ctrip-link {
   font-size: 12px;
 }
 
-.ctrip-link:hover,
-.empty-link:hover {
+.ctrip-link:hover {
   text-decoration: underline;
 }
 
@@ -513,10 +508,6 @@ body {
   color: var(--muted);
 }
 
-.empty-link {
-  font-size: 12px;
-}
-
 .error-state {
   margin: 16px 14px;
   padding: 12px;
@@ -548,8 +539,7 @@ body {
 }
 
 .button:focus-visible,
-.ctrip-link:focus-visible,
-.empty-link:focus-visible {
+.ctrip-link:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }

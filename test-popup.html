@@ -648,6 +648,11 @@
         var emptyState = document.querySelector(".empty-state");
         check("清空后显示空状态", !!emptyState);
         check(
+          "清空后只保留头部携程入口",
+          document.querySelectorAll(".header-link").length === 1 &&
+            !document.querySelector(".empty-link")
+        );
+        check(
           "清空时写入清空时间",
           !!store && typeof store.ctripClearedAt === "number"
         );
@@ -660,12 +665,6 @@
         check(
           "空状态文案正确",
           textOf(emptyState) === "打开携程航班列表页后，这里会自动出现价格记录"
-        );
-        var emptyLink = document.querySelector(".empty-link");
-        check(
-          "空状态链接指向携程首页",
-          !!emptyLink &&
-            emptyLink.getAttribute("href") === "https://flights.ctrip.com/"
         );
         check(
           "清空后没有卡片",
