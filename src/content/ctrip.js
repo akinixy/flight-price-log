@@ -11,9 +11,12 @@
   // 单步最长等待；正常情况下由内容变化事件提前结束。
   var AUTOSCROLL_STEP_TIMEOUT_MS = 3000;
   var AUTOSCROLL_MAX_ROUNDS = 60;
-  var AUTOSCROLL_MAX_DURATION_MS = 60000;
-  // 最后一批航班可能比前面的批次慢很多，给足空闲等待再判定“没有更多”。
-  var AUTOSCROLL_IDLE_ROUNDS = 5;
+  var AUTOSCROLL_MAX_DURATION_MS = 30000;
+  // 每轮空闲 2 次即结束；若本轮有新增，会从顶部再滚一轮。
+  var AUTOSCROLL_IDLE_ROUNDS = 2;
+  var AUTO_MAX_PASSES = 8;
+  var AUTO_TOTAL_BUDGET_MS = 90000;
+  var AUTO_PASS_DELAY_MS = 1200;
 
   var lastUrl = typeof location !== "undefined" ? location.href : "";
   // 本页面加载时间：后台用它判断快照是否来自删除/清空之前打开的页面。
@@ -27,7 +30,10 @@
   var debounceTimer = null;
   var urlTimer = null;
   var autoscrollRunning = false;
-  var autoCollected = false;
+  var autoCollectPasses = 0;
+  var autoCollectStartedAt = 0;
+  var autoCollectStopped = false;
+  var pageToken = 0;
   // 记录每个航班最后一次出现在页面里的轮次，用于清理已售罄/下架的航班。
   var evalGeneration = 0;
   var seenGeneration = Object.create(null);
@@ -102,8 +108,10 @@
       evaluate()
         .catch(function () {})
         .then(function () {
-          // 首批航班出现后主动滚动一次，把懒加载的后续航班也触发出来。
-          if (lastSaved) return autoCollectAll();
+          // 首批航班出现后主动滚动；后续轮次由 autoCollectAll 自己串联。
+          if (lastSaved && autoCollectPasses === 0 && !autoCollectStopped) {
+            return autoCollectAll();
+          }
           return null;
         })
         .catch(function () {});
@@ -205,20 +213,67 @@
     return flush();
   }
 
-  // 主动滚动列表，触发携程的分批渲染；滚动期间只合并到内存，结束后统一发送一次。
+  function wait(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  // 尝试点击“查看更多/加载更多”一类按钮；找不到就返回 false。
+  function tryLoadMore() {
+    var scope = document.querySelector(".result-wrapper") || document;
+    if (!scope || !scope.querySelectorAll) return false;
+
+    var nodes = scope.querySelectorAll(
+      "button, a, [role='button'], [class*='more'], [class*='More']"
+    );
+    for (var i = 0; i < nodes.length; i += 1) {
+      var node = nodes[i];
+      var text = (node.textContent || "").replace(/\s+/g, "");
+      if (!text || text.length > 20) continue;
+      if (!/查看更多|加载更多|更多航班|显示更多|点击加载|加载剩余/.test(text)) {
+        continue;
+      }
+      var rect = node.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      try {
+        node.click();
+        console.log(LOG_PREFIX + " 点击加载更多：" + text);
+        return true;
+      } catch (error) {
+        // 忽略点击失败。
+      }
+    }
+    return false;
+  }
+
+  // 主动滚动列表，触发携程的分批渲染；一轮没滚完时从顶部再来一轮。
   function autoCollectAll() {
-    if (autoscrollRunning || autoCollected) return Promise.resolve();
+    if (autoscrollRunning || autoCollectStopped) return Promise.resolve();
+    if (autoCollectPasses >= AUTO_MAX_PASSES) return Promise.resolve();
     if (!window.CtripAutoScroll) return Promise.resolve();
 
     var list = document.querySelector(".flight-list.root-flights");
     if (!list) return Promise.resolve();
 
+    if (!autoCollectStartedAt) autoCollectStartedAt = Date.now();
+    var remaining = AUTO_TOTAL_BUDGET_MS - (Date.now() - autoCollectStartedAt);
+    if (remaining <= 0) {
+      autoCollectStopped = true;
+      return Promise.resolve();
+    }
+
     autoscrollRunning = true;
-    autoCollected = true;
+    autoCollectPasses += 1;
+    var pass = autoCollectPasses;
+    var startCount = accumulated ? accumulated.flights.length : 0;
+    var token = pageToken;
     var targets = CtripAutoScroll.findScrollTargets(list);
     console.log(
       LOG_PREFIX +
-        " 自动滚动采集开始，容器：" +
+        " 第 " +
+        pass +
+        " 轮自动采集开始，容器：" +
         targets
           .map(function (target) {
             return CtripAutoScroll.describeTarget(target);
@@ -236,10 +291,10 @@
       },
       stepTimeoutMs: AUTOSCROLL_STEP_TIMEOUT_MS,
       maxRounds: AUTOSCROLL_MAX_ROUNDS,
-      maxDurationMs: AUTOSCROLL_MAX_DURATION_MS,
+      maxDurationMs: Math.min(AUTOSCROLL_MAX_DURATION_MS, remaining),
       idleRounds: AUTOSCROLL_IDLE_ROUNDS,
       shouldStop: function () {
-        return location.href !== lastUrl;
+        return token !== pageToken || location.href !== lastUrl;
       },
       onBatch: function () {
         // 只更新内存，避免每批都写一次存储；后台 30 分钟节流下这些写入本就会互相覆盖。
@@ -252,19 +307,56 @@
     })
       .then(function (summary) {
         autoscrollRunning = false;
-        // 让最后一轮 DOM 进入累积并标记 seen，再清理已经消失的航班。
+        if (token !== pageToken) return null;
+
+        // 让最后一轮 DOM 进入累积并标记 seen。
         mergeCurrent();
-        var pruned = summary.stopped === "idle" ? pruneStaleFlights() : 0;
+        var endCount = accumulated ? accumulated.flights.length : 0;
+        var grew = endCount > startCount;
         console.log(
           LOG_PREFIX +
-            " 自动滚动采集结束：" +
+            " 第 " +
+            pass +
+            " 轮结束：" +
             JSON.stringify(summary) +
-            "，已记录航班 " +
-            (accumulated ? accumulated.flights.length : 0) +
-            " 条" +
-            (pruned ? "（清理 " + pruned + " 条已不在页面的航班）" : "")
+            "，本轮新增 " +
+            (endCount - startCount) +
+            " 条，累计 " +
+            endCount +
+            " 条"
         );
-        return flush();
+
+        return flush().then(function () {
+          if (
+            summary.stopped === "user-interrupted" ||
+            summary.stopped === "interrupted"
+          ) {
+            autoCollectStopped = true;
+            return null;
+          }
+
+          // 本轮有新增但已到空闲：从顶部再滚一轮，触发需要重新进入视口的懒加载。
+          if (summary.stopped === "idle" && grew && pass < AUTO_MAX_PASSES) {
+            tryLoadMore();
+            return wait(AUTO_PASS_DELAY_MS).then(function () {
+              if (token !== pageToken) return null;
+              return autoCollectAll();
+            });
+          }
+
+          if (summary.stopped === "idle") {
+            var pruned = pruneStaleFlights();
+            if (pruned) {
+              console.log(
+                LOG_PREFIX + " 清理 " + pruned + " 条已不在页面的航班"
+              );
+              return flush();
+            }
+          }
+
+          autoCollectStopped = true;
+          return null;
+        });
       })
       .catch(function (error) {
         autoscrollRunning = false;
@@ -277,7 +369,10 @@
     accumulated = null;
     lastSaved = null;
     scriptTexts = null;
-    autoCollected = false;
+    autoCollectPasses = 0;
+    autoCollectStartedAt = 0;
+    autoCollectStopped = false;
+    pageToken += 1;
     evalGeneration = 0;
     seenGeneration = Object.create(null);
     maxDomItems = 0;
