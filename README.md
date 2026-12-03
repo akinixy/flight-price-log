@@ -76,7 +76,7 @@ node tools/run-all-tests.js
 
 这条命令会依次运行 Node 单元测试、五个浏览器测试（需要 Edge），并对全部脚本做语法检查。也可以用环境变量 `EDGE_PATH` 指定浏览器可执行文件路径。测试页可用 `<meta name="virtual-time-budget" content="20000">` 声明自己需要的 headless 虚拟时间。
 
-五个浏览器测试页放在仓库根目录，脚本引用都是向下的 `src/...` 路径，因此用浏览器直接打开也能运行。想在预览面板里手动查看，可启动本地静态服务器：
+五个浏览器测试页放在 `test/pages/` 下，脚本引用用 `../../src/...` 指向仓库源码，因此用浏览器直接打开也能运行。想在预览面板里手动查看，可启动本地静态服务器：
 
 ```bash
 node tools/serve-tests.js
