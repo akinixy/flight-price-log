@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 内容脚本只匹配 `https://flights.ctrip.com/online/list/*`。
 - 所有数据只写入 `chrome.storage.local`，键为 `ctripRoutes`、`ctripDeleted`、`ctripClearedAt`、`ctripSettings`。
 - 商店文案（README 以外的提交资料）不得提及其他浏览器（如 Chrome），也不得暗示与携程存在官方关联；保持「非官方工具」声明。
-- 无头浏览器访问真实携程页面会被风控拦截（`whaleguard block`），不要用它做自动化验证；用 `test-fixtures.js` 和合成 DOM。
+- 无头浏览器访问真实携程页面会被风控拦截（`whaleguard block`），不要用它做自动化验证；用 `test/pages/test-fixtures.js` 和合成 DOM。
 - 真实页面偶发 `whaleguard block` 属于携程服务端风控，可能与广告拦截器（uBlock/AdGuard）、VPN 出口、未登录态有关；不是扩展的 bug，也不要在扩展里尝试绕过。
 
 ## 常用命令
@@ -22,13 +22,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 node tools/run-all-tests.js                 # 全部测试：Node 单测 + 浏览器测试页 + 语法检查
 node --test test/merge.test.js              # 单个 Node 测试文件
-node tools/run-browser-test.js test-popup.html  # 单个浏览器测试页
+node tools/run-browser-test.js test/pages/test-popup.html  # 单个浏览器测试页
 node tools/serve-tests.js                   # 本地静态服务 http://127.0.0.1:8420，用于在浏览器里看测试页
 node tools/build-package.js                 # 生成 dist/flight-price-log-<version>.zip
 node tools/make-icons.js                    # 重新生成 icons/
 node tools/make-store-logo.js               # 生成 store/logo-300.png
-node tools/make-store-screenshot.js         # 生成商店截图与促销磁贴（会校验尺寸）
-node tools/build-fixtures.js [页面.html]     # 从保存的真实页面裁剪 test-fixtures.js
+node tools/make-store-screenshot.js         # 用 tools/store-pages/ 里的生成页输出商店截图与促销磁贴（会校验尺寸）
+node tools/build-fixtures.js [页面.html]     # 从保存的真实页面裁剪 test/pages/test-fixtures.js
 ```
 
 浏览器测试默认查找 Edge/Chrome，可用 `EDGE_PATH` / `CHROME_PATH` 指定；虚拟时间由测试页里的 `<meta name="virtual-time-budget">` 控制。
@@ -54,8 +54,8 @@ node tools/build-fixtures.js [页面.html]     # 从保存的真实页面裁剪 
 ## 测试约定
 
 - Node 测试在 `test/*.test.js`（`node:test` + `assert/strict`）。
-- 浏览器测试页在仓库根目录（`test-autoscroll.html` 等），页面把结果写入 `<div id="result" data-result="pass|fail">`，`tools/run-browser-test.js` 据此判定退出码。
-- 改数据形状、备份格式或 manifest 时，同步更新对应的 `test/*.test.js`；改弹窗结构时同步 `test-popup.html`。
+- 浏览器测试页在 `test/pages/`（`test-autoscroll.html` 等），页面把结果写入 `<div id="result" data-result="pass|fail">`，`tools/run-browser-test.js` 据此判定退出码；页面里的脚本路径用 `../src/...`。
+- 改数据形状、备份格式或 manifest 时，同步更新对应的 `test/*.test.js`；改弹窗结构时同步 `test/pages/test-popup.html`。
 - 测试数据要能区分「排序生效」和「按插入顺序」：需要时调整夹具写入顺序，避免断言失去区分力。
 - 手动验收：`edge://extensions` 开启开发人员模式 →「加载解压缩的扩展」选择仓库根目录，改代码后点卡片上的「刷新」。
 
@@ -64,7 +64,7 @@ node tools/build-fixtures.js [页面.html]     # 从保存的真实页面裁剪 
 1. 更新 `manifest.json` 的 `version`；CHANGELOG 的开发中条目从「未发布」改为「版本号 — 日期」。
 2. `node tools/run-all-tests.js`，再 `node tools/build-package.js`。
 3. 提交并推送，打 tag `vX.Y.Z`，`gh release create` 上传 `dist/flight-price-log-X.Y.Z.zip`。
-4. 商店资料：`docs/store-listing.md` 和 `dist/edge-upload/`（含 `partner-center-submission.md`、`listing.txt`、截图与促销磁贴）。`dist/` 被 gitignore，需要本地重建。
+4. 商店资料：`store/store-listing.md` 和 `dist/edge-upload/`（含 `partner-center-submission.md`、`listing.txt`、截图与促销磁贴）。`dist/` 被 gitignore，需要本地重建。
 5. 商店要求版本号单调递增，且每个版本的程序包内容应与 tag 和 Release 资产一致。
 6. `docs/` 是 GitHub Pages 产品页与隐私政策，部署地址 `https://akinixy.github.io/flight-price-log/`（隐私政策 `…/privacy-policy.html`），改版本号时同步页脚；Partner Center 的网站/支持地址以 `partner-center-submission.md` 为准。
 

@@ -1,5 +1,15 @@
 # 更新记录
 
+## 未发布
+
+### 内部
+
+- 浏览器测试页与夹具移到 `test/pages/`，仓库根目录只保留扩展清单和说明文件；`build-fixtures.js` 输出路径同步调整。
+- 商店素材的生成页移到 `tools/store-pages/`，`store/` 只保留图片产物与上架资料；`make-store-screenshot.js` 同步更新。
+- `docs/store-listing.md` 移到 `store/store-listing.md`，GitHub Pages 目录只保留站点和隐私政策。
+- 新增 `.gitattributes`（`* text=auto eol=lf`，图片标记为 binary），消除 LF/CRLF 警告。
+- `report.test.js` 之前没有列进 `run-all-tests.js`，现已纳入，CI 会跑全部 90 个 Node 用例。
+
 ## 1.3.0 — 2026-11-27
 
 新增可离线分享的 HTML 价格报告，并缩短采集收尾等待。

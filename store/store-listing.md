@@ -72,6 +72,13 @@
 | 小型促销磁贴 | `store/promo-small-440x280.png` | 440 × 280 |
 | 弹窗原图（合成用） | `store/popup-shot.png` | 380 × 600 |
 
+素材生成页在 `tools/store-pages/`（`screenshot.html`、`popup-preview.html`、`dashboard-preview.html`、`promo-large.html`、`promo-small.html`），图片统一输出到 `store/`。重新生成：
+
+```bash
+node tools/make-store-logo.js
+node tools/make-store-screenshot.js
+```
+
 ## 提交流程
 
 ### Microsoft Edge Add-ons

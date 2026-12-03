@@ -44,14 +44,15 @@ run("Node 单元测试", [
   "test/manifest.test.js",
   "test/background.test.js",
   "test/ctrip.test.js",
+  "test/report.test.js",
 ]);
 
 [
-  "test-autoscroll.html",
-  "test-parser.html",
-  "test-chart.html",
-  "test-popup.html",
-  "test-dashboard.html",
+  "test/pages/test-autoscroll.html",
+  "test/pages/test-parser.html",
+  "test/pages/test-chart.html",
+  "test/pages/test-popup.html",
+  "test/pages/test-dashboard.html",
 ].forEach(function (file) {
   run("浏览器测试 " + file, ["tools/run-browser-test.js", file]);
 });
@@ -59,6 +60,7 @@ run("Node 单元测试", [
 const jsFiles = [];
 collectJs(path.join(ROOT, "src"), jsFiles);
 collectJs(path.join(ROOT, "tools"), jsFiles);
+collectJs(path.join(ROOT, "test", "pages"), jsFiles);
 
 console.log("\n=== 语法检查（" + jsFiles.length + " 个文件） ===");
 let syntaxFailed = 0;

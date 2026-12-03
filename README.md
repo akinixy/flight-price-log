@@ -90,9 +90,9 @@ node tools/serve-tests.js
 node tools/make-icons.js
 ```
 
-`test-fixtures.js` 由 `tools/build-fixtures.js` 从本地保存的携程页面裁剪生成；完整页面文件不提交到仓库。
+`test/pages/test-fixtures.js` 由 `tools/build-fixtures.js` 从本地保存的携程页面裁剪生成；完整页面文件不提交到仓库。
 
-商店上架所需的名称、描述、权限说明与素材见 [docs/store-listing.md](docs/store-listing.md)。
+商店上架所需的名称、描述、权限说明与素材见 [store/store-listing.md](store/store-listing.md)。
 
 完整面板是扩展选项页，也可以在扩展详情页打开；它只读取本地数据，不新增权限。
 

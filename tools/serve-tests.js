@@ -22,11 +22,11 @@ const TYPES = {
 };
 
 const INDEX = [
-  "test-autoscroll.html",
-  "test-parser.html",
-  "test-chart.html",
-  "test-popup.html",
-  "test-dashboard.html",
+  "test/pages/test-autoscroll.html",
+  "test/pages/test-parser.html",
+  "test/pages/test-chart.html",
+  "test/pages/test-popup.html",
+  "test/pages/test-dashboard.html",
 ];
 
 function listPage() {

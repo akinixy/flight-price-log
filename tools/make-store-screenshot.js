@@ -4,6 +4,7 @@
 // 用 Edge / Chrome headless 生成商店素材：
 // 1. store/popup-shot.png（380x600，弹窗原图）
 // 2. store/screenshot-1.png（1280x800，合成截图）
+// 生成页在 tools/store-pages/，产物统一写到 store/。
 
 const fs = require("fs");
 const os = require("os");
@@ -12,15 +13,15 @@ const { execFileSync } = require("child_process");
 const { pathToFileURL } = require("url");
 
 const ROOT = path.resolve(__dirname, "..");
-const POPUP_PAGE_PATH = path.join(ROOT, "store", "popup-preview.html");
+const POPUP_PAGE_PATH = path.join(ROOT, "tools", "store-pages", "popup-preview.html");
 const POPUP_OUT_PATH = path.join(ROOT, "store", "popup-shot.png");
-const PAGE_PATH = path.join(ROOT, "store", "screenshot.html");
+const PAGE_PATH = path.join(ROOT, "tools", "store-pages", "screenshot.html");
 const OUT_PATH = path.join(ROOT, "store", "screenshot-1.png");
-const DASHBOARD_PAGE_PATH = path.join(ROOT, "store", "dashboard-preview.html");
+const DASHBOARD_PAGE_PATH = path.join(ROOT, "tools", "store-pages", "dashboard-preview.html");
 const DASHBOARD_OUT_PATH = path.join(ROOT, "store", "dashboard-screenshot-1.png");
-const PROMO_LARGE_PAGE_PATH = path.join(ROOT, "store", "promo-large.html");
+const PROMO_LARGE_PAGE_PATH = path.join(ROOT, "tools", "store-pages", "promo-large.html");
 const PROMO_LARGE_OUT_PATH = path.join(ROOT, "store", "promo-large-1400x560.png");
-const PROMO_SMALL_PAGE_PATH = path.join(ROOT, "store", "promo-small.html");
+const PROMO_SMALL_PAGE_PATH = path.join(ROOT, "tools", "store-pages", "promo-small.html");
 const PROMO_SMALL_OUT_PATH = path.join(ROOT, "store", "promo-small-440x280.png");
 
 const BROWSER_CANDIDATES = [

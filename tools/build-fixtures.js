@@ -2,7 +2,7 @@
 "use strict";
 
 // 从用户保存的真实携程航班列表页裁剪出测试夹具。
-// 完整页面不提交仓库，只生成 test-fixtures.js。
+// 完整页面不提交仓库，只生成 test/pages/test-fixtures.js。
 // 用法：node tools/build-fixtures.js [源文件路径]
 
 const fs = require("fs");
@@ -10,7 +10,7 @@ const path = require("path");
 
 const DEFAULT_SOURCE =
   "E:/Downloads/宜昌到长春机票查询预订-宜昌飞长春特价机票价格-携程飞机票.html";
-const OUTPUT_PATH = path.resolve(__dirname, "..", "test-fixtures.js");
+const OUTPUT_PATH = path.resolve(__dirname, "..", "test", "pages", "test-fixtures.js");
 
 const CRITERIA_MARKER = "window['GlobalSearchCriteria'] = ";
 const CARD_MARKER = 'class="flight-item domestic"';
