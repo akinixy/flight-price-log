@@ -95,7 +95,8 @@
     for (var i = 0; i < flights.length; i += 1) {
       if (flights[i].price < minPrice) {
         minPrice = flights[i].price;
-        minFlightNo = flights[i].no;
+        // 与采集端一致：最低价航班号只取第一段，避免「FM9366/FM9071」写进只放单航班号的字段。
+        minFlightNo = String(flights[i].no).split("/")[0];
       }
     }
 

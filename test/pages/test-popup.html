@@ -762,6 +762,39 @@
               refreshedDuration.getAttribute("aria-pressed") === "true"
           );
         }
+
+        // 4c. 「显示全部」展开状态在重渲染后保持。
+        var showAllForPersist = details
+          ? details.querySelector('[data-action="show-all-flights"]')
+          : null;
+        if (showAllForPersist) {
+          showAllForPersist.click();
+          await nextTick();
+          check(
+            "展开全部后再点前为 12 行",
+            details.querySelectorAll(".flight-row").length === 12
+          );
+          window.__testEmitChange({
+            ctripRoutes: { newValue: window.__testStore.ctripRoutes }
+          });
+          await nextTick();
+          var persistedCard = document.querySelector(".route-card");
+          var persistedDetails = persistedCard
+            ? persistedCard.querySelector(".details")
+            : null;
+          check(
+            "重渲染后仍显示全部 12 行",
+            !!persistedDetails &&
+              persistedDetails.querySelectorAll(".flight-row").length === 12
+          );
+          var persistedToggle = persistedDetails
+            ? persistedDetails.querySelector('[data-action="show-all-flights"]')
+            : null;
+          check(
+            "重渲染后展开按钮文案为「收起」",
+            !!persistedToggle && textOf(persistedToggle) === "收起"
+          );
+        }
       }
 
       // 5. 删除：两次点击确认。
@@ -794,6 +827,43 @@
             !!store.ctripDeleted &&
             typeof store.ctripDeleted[routeAKey] === "number"
         );
+      }
+
+      // 5a. 确认窗口内发生存储变化（采集写入）时，删除确认不能丢失。
+      // 此用例会真正删除第二张卡片，所以放在删除 A 之后、清空之前。
+      var secondDeleteButton = document.querySelectorAll('[data-action="delete"]')[1];
+      check("存在第二张卡片的删除按钮", !!secondDeleteButton);
+      if (secondDeleteButton) {
+        secondDeleteButton.click();
+        await nextTick();
+        check(
+          "第二张卡片进入确认删除",
+          textOf(secondDeleteButton) === "确认删除"
+        );
+        var cardsBeforeRerender = document.querySelectorAll(".route-card").length;
+        window.__testEmitChange({
+          ctripRoutes: { newValue: window.__testStore.ctripRoutes }
+        });
+        await nextTick();
+        check(
+          "重渲染后卡片数量不变",
+          document.querySelectorAll(".route-card").length === cardsBeforeRerender
+        );
+        var reRenderedDelete = document.querySelectorAll('[data-action="delete"]')[1];
+        check(
+          "重渲染后确认态保留",
+          !!reRenderedDelete && textOf(reRenderedDelete) === "确认删除"
+        );
+        // 采集仍在写入时，第二次点击应直接完成删除（不要被重渲染打断）。
+        if (reRenderedDelete) {
+          reRenderedDelete.click();
+          await nextTick();
+          check(
+            "重渲染后第二次点击完成删除",
+            document.querySelectorAll(".route-card").length ===
+              cardsBeforeRerender - 1
+          );
+        }
       }
 
       // 6. 清空全部数据：两次点击确认。

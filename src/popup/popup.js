@@ -19,6 +19,8 @@
   // 弹窗重渲染时保持用户的展开状态和航班排序选择。
   var expandedKeys = Object.create(null);
   var flightSortState = Object.create(null);
+  // 「显示全部航班」的展开状态也按航线保存，重渲染后保持。
+  var flightListExpanded = Object.create(null);
   var autoCollectEnabled = true;
 
   var pendingDeleteKey = null;
@@ -437,7 +439,7 @@
     var sortMode =
       saved.mode === "duration" || saved.mode === "depart" ? saved.mode : "price";
     var sortDirection = saved.direction === "desc" ? "desc" : "asc";
-    var expanded = false;
+    var expanded = !!flightListExpanded[storageKey];
     var toggle = null;
     var sortButtons = {};
     var sortLabels = {};
@@ -578,9 +580,16 @@
       toggle = el("button", "flight-table-toggle");
       toggle.type = "button";
       toggle.setAttribute("data-action", "show-all-flights");
-      toggle.textContent = "显示全部 " + allFlights.length + " 条";
+      toggle.textContent = expanded
+        ? "收起"
+        : "显示全部 " + allFlights.length + " 条";
       toggle.addEventListener("click", function () {
         expanded = !expanded;
+        if (expanded) {
+          flightListExpanded[storageKey] = true;
+        } else {
+          delete flightListExpanded[storageKey];
+        }
         renderRows();
         toggle.textContent = expanded
           ? "收起"
@@ -666,6 +675,7 @@
     var deleteButton = el("button", "button button-danger", "删除");
     deleteButton.setAttribute("type", "button");
     deleteButton.setAttribute("data-action", "delete");
+    deleteButton.setAttribute("data-delete-key", storageKey);
     deleteButton.addEventListener("click", function () {
       handleDeleteClick(storageKey, deleteButton);
     });
@@ -708,6 +718,21 @@
     }
     pendingDeleteKey = null;
     pendingDeleteButton = null;
+  }
+
+  // 重渲染会替换按钮，但用户已经点过一次「删除」的确认意图要保留：
+  // 重建后按 pendingDeleteKey 让新按钮继续显示「确认删除」，直到超时或删除完成。
+  function reapplyDeleteConfirm(scope) {
+    if (!pendingDeleteKey || !scope) return;
+    var key = pendingDeleteKey;
+    var button = scope.querySelector('[data-delete-key="' + key + '"]');
+    if (!button) {
+      resetDeleteConfirm();
+      return;
+    }
+    pendingDeleteButton = button;
+    button.textContent = "确认删除";
+    button.classList.add("is-confirming");
   }
 
   function resetClearConfirm() {
@@ -825,11 +850,16 @@
 
   function render(routes) {
     var focusSelector = captureFocusSelector();
+    var savedScrollTop = app.scrollTop;
     var safeRoutes =
       routes && typeof routes === "object" ? routes : {};
 
-    resetDeleteConfirm();
+    // 二次确认不随整页重渲染丢失：只有目标航线已经不存在时才真正取消。
+    // 采集进行时后台会频繁写入，无条件重置会让删除/清空在确认窗口内被静默取消。
     resetClearConfirm();
+    if (pendingDeleteKey && !safeRoutes[pendingDeleteKey]) {
+      resetDeleteConfirm();
+    }
 
     currentRoutes = safeRoutes;
 
@@ -839,6 +869,9 @@
     });
     Object.keys(flightSortState).forEach(function (key) {
       if (!safeRoutes[key]) delete flightSortState[key];
+    });
+    Object.keys(flightListExpanded).forEach(function (key) {
+      if (!safeRoutes[key]) delete flightListExpanded[key];
     });
 
     app.textContent = "";
@@ -885,6 +918,11 @@
     }
 
     app.appendChild(buildFooter());
+    if (pendingDeleteKey) reapplyDeleteConfirm(app);
+    // 采集期间会反复重渲染；恢复滚动位置，避免把正在浏览的用户拉回顶部。
+    if (savedScrollTop > 0) {
+      app.scrollTop = Math.min(savedScrollTop, app.scrollHeight - app.clientHeight);
+    }
     restoreFocus(focusSelector);
   }
 

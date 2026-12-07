@@ -231,3 +231,22 @@ test("validateBackup 拒绝非法日期与非携程地址", () => {
   badUrl.url = "https://evil.example.com/";
   assert.equal(CtripBackup.validateBackup({ routes: { [KEY]: badUrl } }).ok, false);
 });
+
+test("validateBackup 重算最低航班号时只取第一段", () => {
+  const route = makeRoute(10);
+  route.latest.minFlightNo = "过期的旧值";
+  route.latest.flights = [
+    {
+      no: "FM9366 / FM9071",
+      airline: "上海航空",
+      departTime: "20:25",
+      arriveTime: "10:35+1",
+      transfers: 1,
+      price: 520,
+    },
+  ];
+  const result = CtripBackup.validateBackup({ routes: { [KEY]: route } });
+  assert.equal(result.ok, true);
+  // 与采集端一致：多段航班号只取第一段，避免「FM9366/FM9071」写进单航班号字段。
+  assert.equal(result.routes[KEY].latest.minFlightNo, "FM9366");
+});
