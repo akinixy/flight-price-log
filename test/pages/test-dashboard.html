@@ -97,6 +97,30 @@
     "MU5101|07:00|09:15": series("MU5101", "07:00", "09:15", [[1300, 640]])
   });
 
+  // 单独一组：同一天三班，价格 / 用时 / 起飞的排序结果各不相同，
+  // 用来验证矩阵排序按钮是否真的生效。updatedAt 设为最早，避免抢走默认选中的组。
+  var KEY_SORT = "oneway:YIH-CGQ:2026-12-01:y";
+  store.ctripRoutes[KEY_SORT] = {
+    key: "x", originCode: "YIH", originName: "宜昌", destCode: "CGQ", destName: "长春",
+    departDate: "2026-12-01", cabin: "y", currency: "CNY",
+    url: "https://flights.ctrip.com/online/list/oneway-yih-cgq?depdate=2026-12-01&cabin=y",
+    createdAt: 300, updatedAt: 300,
+    latest: {
+      t: 1500, minPrice: 500, minFlightNo: "MU3001",
+      flights: [
+        { no: "MU1001", airline: "甲航空", departTime: "06:00", arriveTime: "10:00", transfers: 0, price: 900 },
+        { no: "MU2001", airline: "乙航空", departTime: "08:00", arriveTime: "09:30", transfers: 0, price: 700 },
+        { no: "MU3001", airline: "丙航空", departTime: "12:00", arriveTime: "14:00", transfers: 0, price: 500 }
+      ]
+    },
+    history: [{ t: 1500, minPrice: 500, minFlightNo: "MU3001" }],
+    flightHistory: {
+      "MU1001|06:00|10:00": series("MU1001", "06:00", "10:00", [[1500, 900]]),
+      "MU2001|08:00|09:30": series("MU2001", "08:00", "09:30", [[1500, 700]]),
+      "MU3001|12:00|14:00": series("MU3001", "12:00", "14:00", [[1500, 500]])
+    }
+  };
+
   window.__testStore = store;
   window.chrome = window.chrome || {};
   window.chrome.storage = {
@@ -135,7 +159,7 @@
     var cards = document.querySelectorAll(".summary-card");
     check("统计卡 6 张", cards.length === 6);
     var groupOptions = document.querySelectorAll("#groupSelect option");
-    check("航线组选项 2 个", groupOptions.length === 2);
+    check("航线组选项 3 个", groupOptions.length === 3);
     check("日期芯片 3 个", document.querySelectorAll(".date-chip").length === 3);
     check("日期卡 3 个", document.querySelectorAll(".date-card").length === 3);
     check(
@@ -191,6 +215,47 @@
     await nextTick();
     check("切换舱位组后日期卡 1 张", document.querySelectorAll(".date-card").length === 1);
     check("切换舱位组后价格更新", text(document.querySelector(".date-card-price")) === "¥1,680");
+
+    // 矩阵排序：切到单日三班的组，验证价格 / 用时 / 起飞按钮。
+    function matrixOrder() {
+      return Array.prototype.map.call(
+        document.querySelectorAll(".matrix-table tbody tr .matrix-flight strong"),
+        function (node) { return text(node); }
+      );
+    }
+    document.getElementById("groupSelect").value = "YIH-CGQ:y";
+    document.getElementById("groupSelect").dispatchEvent(new Event("change"));
+    await nextTick();
+    var sortButtons = document.querySelectorAll(".matrix-sort .sort-button");
+    check("矩阵提供三个排序按钮", sortButtons.length === 3);
+    check(
+      "矩阵默认按价格升序",
+      JSON.stringify(matrixOrder()) === JSON.stringify(["MU3001", "MU2001", "MU1001"])
+    );
+    var durationButton = document.querySelector('.matrix-sort .sort-button[data-sort="duration"]');
+    var departButton = document.querySelector('.matrix-sort .sort-button[data-sort="depart"]');
+    if (durationButton) {
+      durationButton.click();
+      await nextTick();
+      check(
+        "按用时排序",
+        JSON.stringify(matrixOrder()) === JSON.stringify(["MU2001", "MU3001", "MU1001"])
+      );
+    }
+    if (departButton) {
+      departButton.click();
+      await nextTick();
+      check(
+        "按起飞排序",
+        JSON.stringify(matrixOrder()) === JSON.stringify(["MU1001", "MU2001", "MU3001"])
+      );
+      departButton.click();
+      await nextTick();
+      check(
+        "再次点击起飞切换为降序",
+        JSON.stringify(matrixOrder()) === JSON.stringify(["MU3001", "MU2001", "MU1001"])
+      );
+    }
 
     result.setAttribute("data-result", failures.length ? "fail" : "pass");
     result.textContent = failures.length

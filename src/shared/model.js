@@ -19,6 +19,15 @@
         ? require("./flight.js")
         : null;
 
+  // 航班 × 日期矩阵的排序口径与弹窗「航班明细」一致：
+  // 价格 / 用时 / 起飞，可切换升降序。用时与起飞复用格式化模块的分钟换算。
+  var format =
+    typeof CtripFormat !== "undefined" && CtripFormat
+      ? CtripFormat
+      : typeof require === "function"
+        ? require("./format.js")
+        : null;
+
   function isPlainObject(value) {
     return !!value && typeof value === "object" && !Array.isArray(value);
   }
@@ -318,10 +327,36 @@
       };
     });
 
+    var sortBy =
+      options && (options.sortBy === "duration" || options.sortBy === "depart")
+        ? options.sortBy
+        : "price";
+    var direction =
+      options && options.direction === "desc" ? "desc" : "asc";
+
+    // 每行的排序键：价格取最低价，用时与起飞换算成分钟；无法解析的排在最后。
+    function sortValue(row) {
+      if (sortBy === "duration") {
+        return format
+          ? format.durationMinutes(row.departTime, row.arriveTime)
+          : Infinity;
+      }
+      if (sortBy === "depart") {
+        return format ? format.clockMinutes(row.departTime) : Infinity;
+      }
+      return row.minPrice === null ? Infinity : row.minPrice;
+    }
+
     rows.sort(function (a, b) {
+      var va = sortValue(a);
+      var vb = sortValue(b);
+      if (va !== vb) return direction === "desc" ? vb - va : va - vb;
+      // 同值时稳定地按覆盖日期数、起飞时间排，避免顺序不确定。
       if (b.coverage !== a.coverage) return b.coverage - a.coverage;
-      if (a.minPrice !== b.minPrice) return (a.minPrice || 0) - (b.minPrice || 0);
-      return String(a.departTime).localeCompare(String(b.departTime));
+      var da = format ? format.clockMinutes(a.departTime) : Infinity;
+      var db = format ? format.clockMinutes(b.departTime) : Infinity;
+      if (da !== db) return da - db;
+      return String(a.identity).localeCompare(String(b.identity));
     });
 
     var totalRows = rows.length;

@@ -424,6 +424,19 @@ body.dashboard {
   border-radius: 9px;
 }
 
+.matrix-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.matrix-sort-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .matrix-table {
   min-width: 100%;
   border-collapse: separate;

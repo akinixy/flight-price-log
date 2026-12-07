@@ -162,6 +162,82 @@ test("buildMatrix 合并跨日期航班并处理缺失日期", () => {
   assert.equal(mu.prices["2026-11-19"], 640);
 });
 
+function matrixRoute(flights) {
+  return {
+    originCode: "SHA",
+    originName: "上海",
+    destCode: "PEK",
+    destName: "北京",
+    departDate: "2026-11-18",
+    cabin: "y_s_c_f",
+    updatedAt: 1000,
+    latest: {
+      t: 1000,
+      minPrice: Math.min.apply(null, flights.map((f) => f.price)),
+      minFlightNo: flights[0].no,
+      flights: flights,
+    },
+    history: [],
+    flightHistory: {},
+  };
+}
+
+// 三班航班让「价格 / 用时 / 起飞」三种默认排序得到不同的首行，
+// 避免测试无法区分排序是否真的生效。
+const SORT_FLIGHTS = [
+  {
+    no: "MU1001",
+    airline: "甲航空",
+    departTime: "06:00",
+    arriveTime: "10:00",
+    transfers: 0,
+    price: 900,
+  },
+  {
+    no: "MU2001",
+    airline: "乙航空",
+    departTime: "08:00",
+    arriveTime: "09:30",
+    transfers: 0,
+    price: 700,
+  },
+  {
+    no: "MU3001",
+    airline: "丙航空",
+    departTime: "12:00",
+    arriveTime: "14:00",
+    transfers: 0,
+    price: 500,
+  },
+];
+
+test("buildMatrix 默认先按覆盖日期数、再按最低价排序", () => {
+  const group = model.buildGroups({ k: matrixRoute(SORT_FLIGHTS) })[0];
+  const firsts = model.buildMatrix(group).rows.map((row) => row.no);
+  // 覆盖日期数相同时，按最低价升序：MU3001(500) < MU2001(700) < MU1001(900)。
+  assert.deepEqual(firsts, ["MU3001", "MU2001", "MU1001"]);
+});
+
+test("buildMatrix 支持按价格、用时、起飞排序并可切换方向", () => {
+  const group = model.buildGroups({ k: matrixRoute(SORT_FLIGHTS) })[0];
+
+  const byDuration = model
+    .buildMatrix(group, { sortBy: "duration", direction: "asc" })
+    .rows.map((row) => row.no);
+  // 用时：MU2001（08:00→09:30，1.5h）< MU3001（12:00→14:00，2h）< MU1001（06:00→10:00，4h）。
+  assert.deepEqual(byDuration, ["MU2001", "MU3001", "MU1001"]);
+
+  const byDepartDesc = model
+    .buildMatrix(group, { sortBy: "depart", direction: "desc" })
+    .rows.map((row) => row.no);
+  assert.deepEqual(byDepartDesc, ["MU3001", "MU2001", "MU1001"]);
+
+  const byPriceAsc = model
+    .buildMatrix(group, { sortBy: "price", direction: "asc" })
+    .rows.map((row) => row.no);
+  assert.deepEqual(byPriceAsc, ["MU3001", "MU2001", "MU1001"]);
+});
+
 test("buildSeriesList 与 decodeSamples 输出趋势数据", () => {
   const routes = { [KEY_A]: route() };
   const group = model.buildGroups(routes).find((item) => item.cabin === "y_s_c_f");

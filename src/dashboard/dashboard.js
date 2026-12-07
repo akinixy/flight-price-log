@@ -28,6 +28,14 @@
   var currentDate = null;
   var currentSeriesId = null;
 
+  // 矩阵排序：与弹窗「航班明细」一致，按价格 / 用时 / 起飞，可切换升降序。
+  var MATRIX_SORTS = [
+    { key: "price", label: "价格" },
+    { key: "duration", label: "用时" },
+    { key: "depart", label: "起飞" },
+  ];
+  var matrixSort = { mode: "price", direction: "asc" };
+
   function el(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -300,6 +308,45 @@
     renderGroupViews();
   }
 
+  // 矩阵排序按钮：点击已选排序切换方向，点其它排序切换依据。
+  function buildMatrixSortBar() {
+    var bar = el("div", "matrix-sort");
+    bar.appendChild(el("span", "matrix-sort-label", "排序"));
+    MATRIX_SORTS.forEach(function (sort) {
+      var active = sort.key === matrixSort.mode;
+      var arrow = matrixSort.direction === "desc" ? " ↓" : " ↑";
+      var button = el(
+        "button",
+        "sort-button" + (active ? " is-active" : ""),
+        active ? sort.label + arrow : sort.label
+      );
+      button.type = "button";
+      button.setAttribute("data-sort", sort.key);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.setAttribute(
+        "aria-label",
+        active
+          ? sort.label +
+              (matrixSort.direction === "desc"
+                ? "，当前降序，点击切换为升序"
+                : "，当前升序，点击切换为降序")
+          : "按" + sort.label + "排序"
+      );
+      button.addEventListener("click", function () {
+        if (matrixSort.mode === sort.key) {
+          matrixSort.direction =
+            matrixSort.direction === "desc" ? "asc" : "desc";
+        } else {
+          matrixSort.mode = sort.key;
+          matrixSort.direction = "asc";
+        }
+        renderMatrix(selectedGroup());
+      });
+      bar.appendChild(button);
+    });
+    return bar;
+  }
+
   function renderMatrix(group) {
     clear(refs.matrix);
     if (!group) {
@@ -307,11 +354,17 @@
       return;
     }
 
-    var matrix = model.buildMatrix(group, { maxRows: MAX_MATRIX_ROWS });
+    var matrix = model.buildMatrix(group, {
+      maxRows: MAX_MATRIX_ROWS,
+      sortBy: matrixSort.mode,
+      direction: matrixSort.direction,
+    });
     if (!matrix.rows.length) {
       refs.matrix.appendChild(el("div", "empty-panel", "暂无当前航班价格"));
       return;
     }
+
+    refs.matrix.appendChild(buildMatrixSortBar());
 
     var wrap = el("div", "matrix-wrap");
     var table = el("table", "matrix-table");
