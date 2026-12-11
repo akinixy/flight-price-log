@@ -2,6 +2,8 @@
 
 ## 1.4.0 — 2026-12-11
 
+完整面板的「航班 × 日期」矩阵支持排序，并修复弹窗确认态与导入细节。
+
 ### 新增
 
 - 完整面板的「航班 × 日期」矩阵新增排序：与弹窗「航班明细」一致，可按价格、用时、起飞排序，点击已选排序切换升序/降序。排序状态在切换航线组、日期和重渲染后保持。
@@ -21,6 +23,7 @@
 - `docs/store-listing.md` 移到 `store/store-listing.md`，GitHub Pages 目录只保留站点和隐私政策。
 - 新增 `.gitattributes`（`* text=auto eol=lf`，图片标记为 binary），消除 LF/CRLF 警告。
 - `report.test.js` 之前没有列进 `run-all-tests.js`，现已纳入，CI 会跑全部 90 个 Node 用例。
+- 发布改为由 tag 触发 GitHub Actions：Actions 跑测试、打包、从 CHANGELOG 生成说明并创建 Release；`build-package.js` 同时输出 `dist/package-meta.json`。
 
 ## 1.3.0 — 2026-11-27
 

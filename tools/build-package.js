@@ -148,6 +148,22 @@ function main() {
     `版本 ${manifest.version}，${entries.length} 个文件，${fs.statSync(outPath).size} 字节`
   );
   entries.forEach((entry) => console.log(`  ${entry.name.toString("utf8")}`));
+
+  // 供 release-notes.js 与 CI 复用，避免再从控制台输出里解析包信息。
+  const metaPath = path.join(outDir, "package-meta.json");
+  fs.writeFileSync(
+    metaPath,
+    JSON.stringify(
+      {
+        version: manifest.version,
+        fileCount: entries.length,
+        bytes: fs.statSync(outPath).size,
+        path: path.relative(ROOT, outPath).split(path.sep).join("/"),
+      },
+      null,
+      2
+    ) + "\n"
+  );
 }
 
 main();
