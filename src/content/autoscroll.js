@@ -561,6 +561,18 @@
         })
       : function () {};
 
+    // 进度回调按整次采集节流。每轮 glide 各自从 0 计时的话，
+    // 轮次切换的瞬间会紧挨着再回调一次，间隔远小于 progressIntervalMs。
+    var lastProgressAt = 0;
+    var emitProgress = onProgress
+      ? function () {
+          var current = now();
+          if (current - lastProgressAt < progressIntervalMs) return;
+          lastProgressAt = current;
+          onProgress();
+        }
+      : null;
+
     try {
       while (rounds < maxRounds) {
         if (userInterrupted) {
@@ -582,7 +594,7 @@
           shouldStop: shouldStop,
           now: now,
           deadline: deadline,
-          onProgress: onProgress,
+          onProgress: emitProgress,
           progressIntervalMs: progressIntervalMs,
         });
 
