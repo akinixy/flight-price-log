@@ -6,7 +6,6 @@
 
 const fs = require("fs");
 const path = require("path");
-const zlib = require("zlib");
 
 const ROOT = path.resolve(__dirname, "..");
 const MANIFEST_PATH = path.join(ROOT, "manifest.json");
@@ -42,24 +41,16 @@ function crc32(buffer) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function dosDateTime(date) {
-  const time =
-    ((date.getHours() & 0x1f) << 11) |
-    ((date.getMinutes() & 0x3f) << 5) |
-    (Math.floor(date.getSeconds() / 2) & 0x1f);
-  const day =
-    (((date.getFullYear() - 1980) & 0x7f) << 9) |
-    (((date.getMonth() + 1) & 0x0f) << 5) |
-    (date.getDate() & 0x1f);
-  return { time, day };
-}
+// 固定为 1980-01-01 00:00:00，让同一份源码在本地与 CI 产出逐字节一致的 zip。
+const FIXED_DOS_TIME = { time: 0, day: 1 };
 
 function localHeader(entry) {
   const header = Buffer.alloc(30);
   header.writeUInt32LE(0x04034b50, 0);
   header.writeUInt16LE(20, 4);
   header.writeUInt16LE(0x0800, 6);
-  header.writeUInt16LE(8, 8);
+  // 不压缩：deflate 输出随 zlib 版本变化，会让不同 Node 环境产出的字节不一致。
+  header.writeUInt16LE(0, 8);
   header.writeUInt16LE(entry.time, 10);
   header.writeUInt16LE(entry.day, 12);
   header.writeUInt32LE(entry.crc, 14);
@@ -76,7 +67,7 @@ function centralHeader(entry) {
   header.writeUInt16LE(20, 4);
   header.writeUInt16LE(20, 6);
   header.writeUInt16LE(0x0800, 8);
-  header.writeUInt16LE(8, 10);
+  header.writeUInt16LE(0, 10);
   header.writeUInt16LE(entry.time, 12);
   header.writeUInt16LE(entry.day, 14);
   header.writeUInt32LE(entry.crc, 16);
@@ -95,13 +86,13 @@ function centralHeader(entry) {
 function main() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
   const files = INCLUDE.reduce((list, rel) => list.concat(collect(rel)), []);
-  const { time, day } = dosDateTime(new Date());
+  const { time, day } = FIXED_DOS_TIME;
   const entries = files.map((relPath) => {
     const data = fs.readFileSync(path.join(ROOT, relPath));
     return {
       name: Buffer.from(relPath, "utf8"),
       data,
-      compressed: zlib.deflateRawSync(data, { level: 9 }),
+      compressed: data,
       crc: crc32(data),
       time,
       day,

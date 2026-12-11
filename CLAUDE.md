@@ -65,7 +65,7 @@ node tools/build-fixtures.js [页面.html]     # 从保存的真实页面裁剪 
 2. 本地自检：`node tools/run-all-tests.js`（可选，Actions 会再跑一遍）。
 3. 提交并推送 main，然后 `git tag vX.Y.Z && git push origin vX.Y.Z`。tag 触发 `.github/workflows/release.yml`：Actions 跑测试、`node tools/build-package.js`、`node tools/release-notes.js` 生成说明，再用 `gh release create` 创建 Release 并上传 `dist/flight-price-log-X.Y.Z.zip`（会校验 tag 与 manifest 版本一致）。
 4. 商店资料：`store/store-listing.md` 和 `dist/edge-upload/`（含 `partner-center-submission.md`、`listing.txt`、截图与促销磁贴）。`dist/` 被 gitignore，需要本地重建；商店包可用 Release 资产或本地 `node tools/build-package.js`。
-5. 商店要求版本号单调递增，且每个版本的程序包内容应与 tag 和 Release 资产一致；重发同一版本需先删除旧 tag 和 Release，再重新推 tag。
+5. 商店要求版本号单调递增，且每个版本的程序包内容应与 tag 和 Release 资产一致；重发同一版本需先删除旧 tag 和 Release，再重新推 tag。打包使用固定时间戳且不压缩，本地 `node tools/build-package.js` 与 Release 资产应逐字节一致，可直接比对 SHA-256。
 6. `docs/` 是 GitHub Pages 产品页与隐私政策，部署地址 `https://akinixy.github.io/flight-price-log/`（隐私政策 `…/privacy-policy.html`），改版本号时同步页脚；Partner Center 的网站/支持地址以 `partner-center-submission.md` 为准。
 
 ## 仓库约定

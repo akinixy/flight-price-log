@@ -24,6 +24,7 @@
 - 新增 `.gitattributes`（`* text=auto eol=lf`，图片标记为 binary），消除 LF/CRLF 警告。
 - `report.test.js` 之前没有列进 `run-all-tests.js`，现已纳入，CI 会跑全部 90 个 Node 用例。
 - 发布改为由 tag 触发 GitHub Actions：Actions 跑测试、打包、从 CHANGELOG 生成说明并创建 Release；`build-package.js` 同时输出 `dist/package-meta.json`。
+- 打包使用固定时间戳且不压缩存储，同一份源码在本地与 CI 产出的 zip 逐字节一致，可直接用 SHA-256 核对 Release 资产。
 
 ## 1.3.0 — 2026-11-27
 
