@@ -22,7 +22,7 @@
   // 「显示全部航班」的展开状态也按航线保存，重渲染后保持。
   var flightListExpanded = Object.create(null);
   var autoCollectEnabled = true;
-  // 合适航班按「出发地-目的地:舱位」保存在 ctripSettings.selectedFlights。
+  // 关注航班按「出发地-目的地:舱位」保存在 ctripSettings.selectedFlights。
   var selectedFlights = {};
 
   var pendingDeleteKey = null;
@@ -74,7 +74,7 @@
     return transfers === 0 ? "直飞" : transfers + "次中转";
   }
 
-  // 与仪表盘的航线组键一致，合适航班才能在两处共用。
+  // 与仪表盘的航线组键一致，关注航班才能在两处共用。
   function selectionKey(route) {
     if (!route || typeof route !== "object") return "";
     return (
@@ -472,7 +472,7 @@
     var pick = el(
       "button",
       "flight-pick" + (isSelected ? " is-selected" : ""),
-      isSelected ? "已选合适" : "设为合适"
+      isSelected ? "已关注" : "关注"
     );
     pick.type = "button";
     pick.setAttribute("data-action", "toggle-pick");
@@ -481,7 +481,7 @@
     pick.setAttribute("aria-pressed", isSelected ? "true" : "false");
     pick.setAttribute(
       "aria-label",
-      (isSelected ? "取消合适航班：" : "设为合适航班：") + safeText(data.no)
+      (isSelected ? "取消关注航班：" : "关注航班：") + safeText(data.no)
     );
     pick.addEventListener("click", function () {
       toggleSelected(pickKey, identity);
@@ -532,7 +532,7 @@
       unpick.setAttribute("data-pick-key", item.pickKey);
       unpick.setAttribute("data-pick-id", item.identity);
       unpick.setAttribute("aria-pressed", "true");
-      unpick.setAttribute("aria-label", "取消合适航班：" + safeText(item.no));
+      unpick.setAttribute("aria-label", "取消关注航班：" + safeText(item.no));
       unpick.addEventListener("click", function () {
         toggleSelected(item.pickKey, item.identity);
       });
@@ -784,7 +784,7 @@
       var prompt = el(
         "p",
         "pick-prompt",
-        "在「航班明细」里把合适的航班设为「合适」，这里会持续显示它的价格和变化。"
+        "在「航班明细」里点「关注」，这里会持续显示它的价格和变化。"
       );
       head.appendChild(prompt);
     }
@@ -964,7 +964,7 @@
   }
 
   // 重渲染会替换 DOM；记住稳定控件的焦点，渲染后放回去。
-  // 合适航班按钮可能同时出现在卡片顶部和明细行里，用「区域 + 行/卡片」限定到同一位置。
+  // 关注航班按钮可能同时出现在卡片顶部和明细行里，用「区域 + 行/卡片」限定到同一位置。
   function captureFocusSelector() {
     var active = document.activeElement;
     if (!active || !active.getAttribute) return null;

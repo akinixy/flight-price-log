@@ -356,7 +356,7 @@ test("selectedFlightsForGroup 按选择顺序返回当前组里仍存在的航�
   assert.deepEqual(model.selectedFlightsForGroup(null, { x: ids }), []);
 });
 
-test("selectedFlightComparison 输出每个日期的合适航班价格与合计", () => {
+test("selectedFlightComparison 输出每个日期的关注航班价格与合计", () => {
   const routes = twoDateSortRoutes();
   const group = model.buildGroups(routes)[0];
   const result = model.selectedFlightComparison(group, {
@@ -377,7 +377,7 @@ test("selectedFlightComparison 输出每个日期的合适航班价格与合计"
   assert.equal(second.prices["MU3001|12:00|14:00"], null);
   assert.equal(second.count, 1);
   assert.equal(second.total, 200);
-  // 没有合适航班时返回空结果，不抛错。
+  // 没有关注航班时返回空结果，不抛错。
   assert.deepEqual(model.selectedFlightComparison(group, {}), {
     flights: [],
     rows: [],
@@ -390,7 +390,7 @@ test("selectedFlightComparison 输出每个日期的合适航班价格与合计"
   });
 });
 
-test("buildMatrix 的 keepIdentities 让排在 30 行之外的合适航班仍可见", () => {
+test("buildMatrix 的 keepIdentities 让排在 30 行之外关注的航班仍可见", () => {
   const flights = [];
   for (let i = 1; i <= 32; i += 1) {
     flights.push({
@@ -425,7 +425,7 @@ test("buildMatrix 的 keepIdentities 让排在 30 行之外的合适航班仍可
   );
 });
 
-test("buildMatrix 的 keepIdentities 同时保住前 30 行内的合适航班，并限制总行数", () => {
+test("buildMatrix 的 keepIdentities 同时保住前 30 行内关注的航班，并限制总行数", () => {
   const flights = [];
   for (let i = 1; i <= 32; i += 1) {
     flights.push({

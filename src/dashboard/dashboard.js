@@ -143,7 +143,7 @@
       })
       .catch(function (error) {
         renderError(
-          error && error.message ? error.message : "保存合适航班失败"
+          error && error.message ? error.message : "保存关注航班失败"
         );
       });
   }
@@ -238,11 +238,11 @@
     var hasPicks = picks.flights.length > 0;
 
     refs.dateHint.textContent = hasPicks
-      ? "已选 " + picks.flights.length + " 班合适航班 · " +
+      ? "已关注 " + picks.flights.length + " 班航班 · " +
         (picks.matchedDates
           ? picks.matchedDates + " 个日期有它的价格"
           : "当前日期还没有它的价格")
-      : "还没有标记合适航班 · 在「航班 × 日期」里点「设为合适」";
+      : "还没有关注航班 · 在「航班 × 日期」里点「关注」";
 
     if (!hasPicks) {
       var promptWrap = el("div", "pick-prompt-box");
@@ -250,7 +250,7 @@
         el(
           "p",
           "pick-prompt",
-          "在下方「航班 × 日期」或展开弹窗的航班明细，把合适的航班设为「合适」，这里会对比它在不同日期的价格。"
+          "在下方「航班 × 日期」或展开弹窗的航班明细里点「关注」，这里会对比它在不同日期的价格。"
         )
       );
       refs.dateOverview.appendChild(promptWrap);
@@ -303,10 +303,10 @@
       if (hasPicks) {
         if (pickRow && pickRow.count) {
           meta.appendChild(
-            el("span", "", "合适航班合计 " + price(pickRow.total))
+            el("span", "", "关注航班合计 " + price(pickRow.total))
           );
         } else {
-          meta.appendChild(el("span", "is-missing", "合适航班本次未出现"));
+          meta.appendChild(el("span", "is-missing", "关注航班本次未出现"));
         }
         meta.appendChild(el("span", "", "记录 " + entry.flightCount + " 班"));
       } else {
@@ -415,6 +415,27 @@
     renderGroupViews();
   }
 
+  // 点矩阵日期列头：切到该日期并按这一列价格排序；再点当前列头切换升降序。
+  function handleMatrixDateClick(date) {
+    if (date === currentDate) {
+      if (matrixSort.mode === "price") {
+        matrixSort.direction =
+          matrixSort.direction === "desc" ? "asc" : "desc";
+      } else {
+        matrixSort.mode = "price";
+        matrixSort.direction = "asc";
+      }
+    } else {
+      currentDate = date;
+      currentSeriesId = null;
+      if (matrixSort.mode !== "price") {
+        matrixSort.mode = "price";
+        matrixSort.direction = "asc";
+      }
+    }
+    renderGroupViews();
+  }
+
   // 矩阵排序按钮：点击已选排序切换方向，点其它排序切换依据。
   function buildMatrixSortBar() {
     var bar = el("div", "matrix-sort");
@@ -463,7 +484,15 @@
         el(
           "span",
           "matrix-sort-note",
-          "价格按 " + dateText(currentDate) + " 这一列排序"
+          "价格按 " + dateText(currentDate) + " 这一列排序 · 点其他日期列头可切换"
+        )
+      );
+    } else {
+      bar.appendChild(
+        el(
+          "span",
+          "matrix-sort-note",
+          "点日期列头可按该列价格排序"
         )
       );
     }
@@ -495,7 +524,7 @@
     var hasPicks = picks.flights.length > 0;
     if (hasPicks) {
       var pickBar = el("div", "selected-bar");
-      pickBar.appendChild(el("span", "selected-bar-label", "合适航班"));
+      pickBar.appendChild(el("span", "selected-bar-label", "关注航班"));
       picks.flights.forEach(function (item) {
         var chip = el("span", "selected-chip");
         chip.appendChild(el("span", "", flightLabel(item)));
@@ -503,7 +532,7 @@
         remove.type = "button";
         remove.setAttribute("data-action", "toggle-pick");
         remove.setAttribute("data-pick-id", item.identity);
-        remove.setAttribute("aria-label", "取消合适航班：" + (item.no || "航班"));
+        remove.setAttribute("aria-label", "取消关注航班：" + (item.no || "航班"));
         remove.addEventListener("click", function () {
           toggleSelected(item.identity);
         });
@@ -524,8 +553,57 @@
     headRow.appendChild(flightHead);
     matrix.dates.forEach(function (date) {
       var th = document.createElement("th");
-      th.textContent = dateText(date.date);
-      if (date.date === currentDate) th.className = "is-sorted";
+      var isActive = date.date === currentDate;
+      th.className = "is-clickable" + (isActive ? " is-sorted" : "");
+      th.setAttribute("data-matrix-date", date.date);
+      th.setAttribute("role", "button");
+      th.setAttribute("tabindex", "0");
+      th.appendChild(document.createTextNode(dateText(date.date)));
+      var arrowText = "";
+      if (isActive && matrixSort.mode === "price") {
+        arrowText = matrixSort.direction === "desc" ? " ↓" : " ↑";
+      } else if (!isActive) {
+        arrowText = " ⇅";
+      }
+      if (arrowText) {
+        var arrow = el("span", "matrix-sort-arrow", arrowText);
+        arrow.setAttribute("aria-hidden", "true");
+        th.appendChild(arrow);
+      }
+      if (isActive && matrixSort.mode === "price") {
+        th.setAttribute(
+          "aria-sort",
+          matrixSort.direction === "desc" ? "descending" : "ascending"
+        );
+      }
+      th.setAttribute(
+        "title",
+        isActive
+          ? matrixSort.mode === "price"
+            ? "当前按 " +
+              dateText(date.date) +
+              " 这一列价格排序，点击切换" +
+              (matrixSort.direction === "desc" ? "升序" : "降序")
+            : "点此按 " + dateText(date.date) + " 这一列价格排序"
+          : "按 " + dateText(date.date) + " 这一列价格排序"
+      );
+      th.setAttribute(
+        "aria-label",
+        isActive && matrixSort.mode === "price"
+          ? dateText(date.date) +
+              "，当前按这一列价格" +
+              (matrixSort.direction === "desc" ? "降序" : "升序") +
+              "，点击切换方向"
+          : "按 " + dateText(date.date) + " 这一列价格排序"
+      );
+      th.addEventListener("click", function () {
+        handleMatrixDateClick(date.date);
+      });
+      th.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        handleMatrixDateClick(date.date);
+      });
       headRow.appendChild(th);
     });
     thead.appendChild(headRow);
@@ -545,7 +623,7 @@
       var pick = el(
         "button",
         "matrix-pick" + (isChosen ? " is-selected" : ""),
-        isChosen ? "已选" : "设为合适"
+        isChosen ? "已关注" : "关注"
       );
       pick.type = "button";
       pick.setAttribute("data-action", "toggle-pick");
@@ -553,7 +631,7 @@
       pick.setAttribute("aria-pressed", isChosen ? "true" : "false");
       pick.setAttribute(
         "aria-label",
-        (isChosen ? "取消合适航班：" : "设为合适航班：") + (row.no || "航班")
+        (isChosen ? "取消关注航班：" : "关注航班：") + (row.no || "航班")
       );
       pick.addEventListener("click", function (event) {
         if (event && typeof event.stopPropagation === "function") {
@@ -584,9 +662,10 @@
 
       matrix.dates.forEach(function (date) {
         var td = document.createElement("td");
+        if (date.date === currentDate) td.className = "is-sorted-col";
         var value = row.prices[date.date];
         if (value === undefined) {
-          td.className = "matrix-missing";
+          td.className = (td.className ? td.className + " " : "") + "matrix-missing";
           td.textContent = "—";
         } else {
           var button = el("button", "matrix-price matrix-price-button", price(value));
@@ -729,7 +808,7 @@
     }
 
     if (!seriesEntry) {
-      // 优先显示当前日期里用户标记的合适航班；没有标记时再按起飞时间取第一个。
+      // 优先显示当前日期里用户关注的航班；没有关注时再按起飞时间取第一个。
       var dateSeries = seriesList.filter(function (entry) {
         return entry.date === currentDate;
       });
@@ -737,7 +816,7 @@
         var aChosen = chosen.indexOf(a.identity) !== -1 ? 0 : 1;
         var bChosen = chosen.indexOf(b.identity) !== -1 ? 0 : 1;
         if (aChosen !== bChosen) return aChosen - bChosen;
-        // 没有标记合适航班时按起飞时间取第一班，不再围绕最低价选默认航班。
+        // 没有关注航班时按起飞时间取第一班，不再围绕最低价选默认航班。
         var aDepart = format.clockMinutes(a.departTime);
         var bDepart = format.clockMinutes(b.departTime);
         if (aDepart !== bDepart) return aDepart - bDepart;
@@ -858,6 +937,9 @@
 
     var chipDate = active.getAttribute("data-chip-date");
     if (chipDate) return '[data-chip-date="' + cssEscape(chipDate) + '"]';
+
+    var headDate = active.getAttribute("data-matrix-date");
+    if (headDate) return '[data-matrix-date="' + cssEscape(headDate) + '"]';
 
     var cardDate = active.getAttribute("data-card-date");
     if (cardDate) return '[data-card-date="' + cssEscape(cardDate) + '"]';

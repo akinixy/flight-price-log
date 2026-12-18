@@ -376,7 +376,7 @@
 
     var totalRows = rows.length;
     if (maxRows > 0 && rows.length > maxRows) {
-      // keepIdentities 里的行（合适航班）即使排在 maxRows 之外也保留；
+      // keepIdentities 里的行（关注航班）即使排在 maxRows 之外也保留；
       // 超出时从排名最靠后的非保留行开始让位，且不会因为保留行过多而超过 maxRows。
       var keepIdentities =
         options && Array.isArray(options.keepIdentities)
@@ -388,8 +388,8 @@
       });
       var picked = rows.slice(0, maxRows);
       if (keepIdentities.length) {
-        // 先把所有合适航班收束进初始集合，再从末尾挤掉非保留行；
-        // 挤完仍超出时，从末尾（排名靠后的）合适航班中截断。
+        // 先把所有关注航班收束进初始集合，再从末尾挤掉非保留行；
+        // 挤完仍超出时，从末尾（排名靠后的）关注航班中截断。
         var selected = rows.filter(function (row) {
           return picked.indexOf(row) !== -1 || keepIds[row.identity];
         });
@@ -414,7 +414,7 @@
     };
   }
 
-  // 把设置里的「合适航班」筛成当前航线组里仍然存在的航班，按选择顺序返回。
+  // 把设置里的「关注航班」筛成当前航线组里仍然存在的航班，按选择顺序返回。
   function selectedFlightsForGroup(group, selectedFlights) {
     if (!group || !isPlainObject(selectedFlights)) return [];
     var wanted =
@@ -467,7 +467,7 @@
     return list;
   }
 
-  // 每个日期里合适航班的当前价；没有该航班价格的日期不计入。
+  // 每个日期里关注航班的当前价；没有该航班价格的日期不计入。
   function selectedFlightComparison(group, selectedFlights) {
     if (!group) return { flights: [], rows: [], matchedDates: 0 };
     var picked = selectedFlightsForGroup(group, selectedFlights);

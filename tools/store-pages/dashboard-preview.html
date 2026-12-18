@@ -12,7 +12,7 @@
     <div class="dashboard-heading">
       <p class="dashboard-eyebrow">航班价格记录簿</p>
       <h1>价格总览</h1>
-      <p class="dashboard-subtitle">按具体航班查看历史价格，手动标记合适航班后对比它在不同日期的价格。所有数据只保存在本机。</p>
+      <p class="dashboard-subtitle">按具体航班查看历史价格，关注航班后对比它在不同日期的价格。所有数据只保存在本机。</p>
     </div>
     <div class="dashboard-actions">
       <button id="refreshButton" class="button" type="button">刷新</button>
@@ -111,7 +111,7 @@
     "MU5101|07:00|09:15": series("MU5101", "东方航空", "07:00", "09:15", [[t2, 1680], [t3, 1680]])
   }, t3 - 120000);
 
-  // 预览页预置合适航班，截图里展示 1.5.0 的主打功能。
+  // 预览页预置关注航班，截图里展示 1.5.0 的主打功能。
   store.ctripSettings = {
     autoCollect: true,
     selectedFlights: {

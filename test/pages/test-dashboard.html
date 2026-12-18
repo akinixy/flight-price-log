@@ -218,28 +218,28 @@
       document.querySelectorAll(".date-card.is-best").length === 0
     );
     check(
-      "没有合适航班时日期提示引导去选择",
-      text(document.getElementById("dateHint")).indexOf("合适航班") !== -1 &&
+      "没有关注航班时日期提示引导去关注",
+      text(document.getElementById("dateHint")).indexOf("关注航班") !== -1 &&
         !!document.querySelector(".pick-prompt-box")
     );
     check(
-      "没有合适航班时日期明细不按最低价高亮",
+      "没有关注航班时日期明细不按最低价高亮",
       document.querySelectorAll("#comparison tr.is-best-row").length === 0
     );
     check(
-      "没有合适航班时日期明细列不再以最低价为核心",
+      "没有关注航班时日期明细列不再以最低价为核心",
       text(document.querySelector("#comparison thead")).indexOf("最低航班") === -1 &&
         text(document.querySelector("#comparison thead")).indexOf("当前价") !== -1
     );
     check(
-      "没有合适航班时矩阵行没有合适高亮",
+      "没有关注航班时矩阵行没有关注高亮",
       document.querySelectorAll(".matrix-table tr.is-selected-row").length === 0
     );
     check("矩阵存在", !!document.querySelector(".matrix-table"));
     check("趋势图 SVG 存在", !!document.querySelector(".trend-chart svg"));
     var trendSelect = document.querySelector("#trendBody select");
     check(
-      "未选合适航班时趋势默认按起飞时间选第一班",
+      "未关注航班时趋势默认按起飞时间选第一班",
       !!trendSelect &&
         !!trendSelect.options[trendSelect.selectedIndex] &&
         trendSelect.options[trendSelect.selectedIndex].textContent.indexOf("MU5101") !== -1
@@ -301,6 +301,25 @@
       "选中日期表头高亮",
       sortedHeads.length === 1 && text(sortedHeads[0]).indexOf("12月1日") !== -1
     );
+    check(
+      "选中日期列头标出价格方向与 aria-sort",
+      sortedHeads.length === 1 &&
+        text(sortedHeads[0]).indexOf("↑") !== -1 &&
+        sortedHeads[0].getAttribute("aria-sort") === "ascending"
+    );
+    check(
+      "其他日期列头带可点击箭头提示",
+      Array.prototype.some.call(
+        document.querySelectorAll(".matrix-table thead th.is-clickable .matrix-sort-arrow"),
+        function (node) { return text(node).indexOf("⇅") !== -1; }
+      )
+    );
+    check(
+      "选中日期整列单元格有底色标记",
+      document.querySelectorAll(".matrix-table tbody td.is-sorted-col").length > 0 &&
+        document.querySelectorAll(".matrix-table tbody td.is-sorted-col").length ===
+          document.querySelectorAll(".matrix-table tbody tr").length
+    );
     var durationButton = document.querySelector('.matrix-sort .sort-button[data-sort="duration"]');
     var departButton = document.querySelector('.matrix-sort .sort-button[data-sort="depart"]');
     var priceButton = document.querySelector('.matrix-sort .sort-button[data-sort="price"]');
@@ -349,6 +368,56 @@
         "按选中日期列降序时缺价航班仍排最后",
         JSON.stringify(matrixOrder()) === JSON.stringify(["MU2001", "MU1001", "MU3001"])
       );
+
+      // 点矩阵列头也能按该列排序：当前是 12月2日 价格降序，点 12月1日 列头 →
+      // 选中日期切到 12月1日，仍按价格降序（方向与点日期 chip 一致）。
+      var dateHeads = document.querySelectorAll(".matrix-table thead th[data-matrix-date]");
+      check(
+        "所有日期列头都可点击",
+        dateHeads.length === 2 &&
+          Array.prototype.every.call(dateHeads, function (th) {
+            return th.className.indexOf("is-clickable") !== -1 && th.getAttribute("role") === "button";
+          })
+      );
+      var firstHead = document.querySelector('.matrix-table thead th[data-matrix-date="2026-12-01"]');
+      if (firstHead) {
+        firstHead.click();
+        await nextTick();
+        check(
+          "点击矩阵列头后选中日期切换并高亮该列",
+          text(document.querySelector(".matrix-sort-note")).indexOf("12月1日") !== -1 &&
+            text(document.querySelector(".matrix-table thead th.is-sorted")).indexOf("12月1日") !== -1 &&
+            JSON.stringify(matrixOrder()) === JSON.stringify(["MU1001", "MU2001", "MU3001"])
+        );
+        // 再点当前列头：价格排序切换为升序。
+        var activeHead = document.querySelector('.matrix-table thead th[data-matrix-date="2026-12-01"]');
+        if (activeHead) {
+          activeHead.click();
+          await nextTick();
+        }
+        check(
+          "再次点击当前日期列头切换价格升序",
+          JSON.stringify(matrixOrder()) === JSON.stringify(["MU3001", "MU2001", "MU1001"]) &&
+            text(document.querySelector(".matrix-sort .sort-button.is-active")).indexOf("价格 ↑") !== -1
+        );
+      }
+      // 从「用时」排序点另一日期列头：切到该日期并切换为按该列价格排序（升序）。
+      var durationHead = document.querySelector('.matrix-sort .sort-button[data-sort="duration"]');
+      if (durationHead) {
+        durationHead.click();
+        await nextTick();
+      }
+      var secondHead = document.querySelector('.matrix-table thead th[data-matrix-date="2026-12-02"]');
+      if (secondHead) {
+        secondHead.click();
+        await nextTick();
+        check(
+          "从用时排序点击列头切换为按该列价格升序",
+          text(document.querySelector(".matrix-sort .sort-button.is-active")).indexOf("价格 ↑") !== -1 &&
+            text(document.querySelector(".matrix-sort-note")).indexOf("12月2日") !== -1 &&
+            JSON.stringify(matrixOrder()) === JSON.stringify(["MU1001", "MU2001", "MU3001"])
+        );
+      }
     }
 
     // 矩阵超过 30 行时默认显示 30 行，可展开全部与收起。
@@ -395,12 +464,16 @@
       }
     }
 
-    // 合适航班：在矩阵里手动选择一班，日期卡、日期明细、趋势和矩阵高亮都围绕它。
+    // 关注航班：在矩阵里手动关注一班，日期卡、日期明细、趋势和矩阵高亮都围绕它。
     document.getElementById("groupSelect").value = "SHA-PEK:y_s_c_f";
     document.getElementById("groupSelect").dispatchEvent(new Event("change"));
     await nextTick();
     var matrixPick = document.querySelector('.matrix-table .matrix-pick[data-action="toggle-pick"]');
-    check("矩阵每行提供设为合适按钮", document.querySelectorAll(".matrix-table .matrix-pick").length >= 2);
+    check("矩阵每行提供关注按钮", document.querySelectorAll(".matrix-table .matrix-pick").length >= 2);
+    check(
+      "未关注时矩阵按钮文案为「关注」",
+      !!matrixPick && matrixPick.textContent === "关注"
+    );
     if (matrixPick) {
       matrixPick.click();
       await nextTick();
@@ -409,31 +482,31 @@
         window.__testStore.ctripSettings &&
         window.__testStore.ctripSettings.selectedFlights;
       check(
-        "设为合适写入 ctripSettings.selectedFlights",
+        "关注写入 ctripSettings.selectedFlights",
         !!savedSelection &&
           Array.isArray(savedSelection["SHA-PEK:y_s_c_f"]) &&
           savedSelection["SHA-PEK:y_s_c_f"].length === 1
       );
       check(
-        "矩阵显示合适航班条",
+        "矩阵显示关注航班条",
         !!document.querySelector(".selected-bar") &&
-          text(document.querySelector(".selected-bar")).indexOf("合适航班") !== -1
+          text(document.querySelector(".selected-bar")).indexOf("关注航班") !== -1
       );
       check(
         "矩阵选中行有高亮",
         document.querySelectorAll(".matrix-table tr.is-selected-row").length === 1
       );
       check(
-        "日期提示改为合适航班",
-        text(document.getElementById("dateHint")).indexOf("已选 1 班合适航班") !== -1
+        "日期提示改为关注航班",
+        text(document.getElementById("dateHint")).indexOf("已关注 1 班航班") !== -1
       );
       check(
-        "日期卡用合适航班价格替代最低价",
+        "日期卡用关注航班价格替代最低价",
         document.querySelectorAll(".date-card-picks").length === 3 &&
           document.querySelectorAll(".date-card-price").length === 0
       );
       check(
-        "日期明细表头改为合适航班列",
+        "日期明细表头改为关注航班列",
         text(document.querySelector("#comparison thead")).indexOf("合计") !== -1 &&
           text(document.querySelector("#comparison thead")).indexOf("MU5101") !== -1
       );
@@ -443,12 +516,12 @@
       );
       var pickedTrendSelect = document.querySelector("#trendBody select");
       check(
-        "趋势默认显示已选的合适航班",
+        "趋势默认显示已关注的航班",
         !!pickedTrendSelect &&
           pickedTrendSelect.options[pickedTrendSelect.selectedIndex].textContent.indexOf("MU5101") !== -1
       );
       var unpickChip = document.querySelector(".selected-chip-remove");
-      check("合适航班条可取消", !!unpickChip);
+      check("关注航班条可取消", !!unpickChip);
       if (unpickChip) {
         unpickChip.click();
         await nextTick();
@@ -457,7 +530,7 @@
           window.__testStore.ctripSettings &&
           window.__testStore.ctripSettings.selectedFlights;
         check(
-          "取消后清空设置里的合适航班",
+          "取消后清空设置里的关注航班",
           !afterUnpick || !afterUnpick["SHA-PEK:y_s_c_f"]
         );
         check(
@@ -477,7 +550,7 @@
     });
     await nextTick();
     check(
-      "仪表盘响应 ctripSettings 变化并显示合适航班",
+      "仪表盘响应 ctripSettings 变化并显示关注航班",
       !!document.querySelector(".selected-bar") &&
         text(document.querySelector(".selected-bar")).indexOf("MU5101") !== -1 &&
         document.querySelectorAll(".matrix-table tr.is-selected-row").length === 1

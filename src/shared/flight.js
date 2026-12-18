@@ -132,7 +132,7 @@
     return found;
   }
 
-  // 设置里的「合适航班」：航线键 -> 航班身份数组，去重并丢掉无效项。
+  // 设置里的「关注航班」：航线键 -> 航班身份数组，去重并丢掉无效项。
   function normalizeSelectedFlights(value) {
     var result = {};
     if (!isPlainObject(value)) return result;

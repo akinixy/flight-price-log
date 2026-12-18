@@ -570,6 +570,45 @@ body.dashboard {
 .matrix-table thead th.is-sorted {
   color: var(--accent-dark);
   font-weight: 600;
+  background: #f6e9d7;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.matrix-table thead th.is-clickable {
+  cursor: pointer;
+}
+
+.matrix-table thead th.is-clickable:hover {
+  color: var(--accent-dark);
+  background: #f6e9d7;
+  text-decoration: underline;
+}
+
+.matrix-table thead th.is-clickable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.matrix-table thead th .matrix-sort-arrow {
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.matrix-table tbody td.is-sorted-col {
+  background: #f9efdd;
+}
+
+.matrix-table tr.is-selected-row td.is-sorted-col {
+  background: #f7ead2;
+}
+
+.matrix-table tbody tr:hover td.is-sorted-col {
+  background: #f3e2c6;
+}
+
+.matrix-table tbody tr.is-selected-row:hover td.is-sorted-col {
+  background: #f1dcba;
 }
 
 .matrix-table th:first-child,

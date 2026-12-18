@@ -490,22 +490,22 @@
         !!requeryLinks[0] &&
           requeryLinks[0].getAttribute("target") === "_blank"
       );
-      // 2b. 卡片不再以最低价为核心展示：没有合适航班时只提示去选择航班的入口。
+      // 2b. 卡片不再以最低价为核心展示：没有关注航班时只提示去关注航班的入口。
       check(
-        "未选合适航班时卡片没有当前最低价大字",
+        "未关注航班时卡片没有当前最低价大字",
         !document.querySelector(".current-price")
       );
       check(
-        "未选合适航班时卡片不显示历史最低",
+        "未关注航班时卡片不显示历史最低",
         !document.querySelector(".history-min")
       );
       check(
-        "未选合适航班时卡片提示去航班明细选择",
+        "未关注航班时卡片提示去航班明细关注",
         !!firstCard &&
-          textOf(firstCard.querySelector(".pick-prompt")).indexOf("合适") !== -1
+          textOf(firstCard.querySelector(".pick-prompt")).indexOf("关注") !== -1
       );
       check(
-        "未选合适航班时卡片不显示最低标记",
+        "未关注航班时卡片不显示最低标记",
         !document.querySelector(".flight-badge")
       );
       var firstCardPrompt = firstCard
@@ -517,7 +517,7 @@
           textOf(firstCard.querySelector(".last-seen")).indexOf("最近记录") !== -1
       );
 
-      // 单点记录在未选合适航班时不展示涨跌（涨跌只服务于合适航班）。
+      // 单点记录在未关注航班时不展示涨跌（涨跌只服务于关注航班）。
       var singlePointCard = document.querySelector(
         '.route-card[data-key="' + window.__testRouteBKey + '"]'
       );
@@ -637,7 +637,7 @@
           ? details.querySelectorAll('.flight-pick[data-action="toggle-pick"]')
           : [];
         check(
-          "每个航班行都有设为合适的按钮",
+          "每个航班行都有「关注」按钮",
           rows.length > 0 && pickButtons.length === rows.length
         );
         check(
@@ -654,10 +654,10 @@
           return null;
         };
         var fmPick = pickByCode("FM9366/FM9071");
-        check("FM9366 行存在设为合适按钮", !!fmPick);
+        check("FM9366 行存在关注按钮", !!fmPick);
         check(
-          "未选时按钮文案为「设为合适」",
-          !!fmPick && textOf(fmPick) === "设为合适" && fmPick.getAttribute("aria-pressed") === "false"
+          "未关注时按钮文案为「关注」",
+          !!fmPick && textOf(fmPick) === "关注" && fmPick.getAttribute("aria-pressed") === "false"
         );
         if (fmPick) {
           var fmIdentity = window.CtripFlight.flightIdentity({
@@ -671,7 +671,7 @@
             window.__testStore.ctripSettings &&
             window.__testStore.ctripSettings.selectedFlights;
           check(
-            "设为合适后写入 ctripSettings.selectedFlights",
+            "关注后写入 ctripSettings.selectedFlights",
             !!savedPicks &&
               !!savedPicks["YIH-CGQ:y_s_c_f"] &&
               savedPicks["YIH-CGQ:y_s_c_f"].indexOf(fmIdentity) !== -1
@@ -683,13 +683,13 @@
             ? pickedCard.querySelector(".selected-flight")
             : null;
           check(
-            "卡片顶部显示已选的合适航班",
+            "卡片顶部显示已关注的航班",
             !!pickedItem &&
               textOf(pickedItem).indexOf("FM9366/FM9071") !== -1 &&
               textOf(pickedItem).indexOf("¥520") !== -1
           );
           check(
-            "已选合适航班后卡片不再显示提示文案",
+            "已关注航班后卡片不再显示提示文案",
             !!pickedCard && !pickedCard.querySelector(".pick-prompt")
           );
           check(
@@ -702,13 +702,13 @@
           var unpick = pickedCard
             ? pickedCard.querySelector('.selected-flight .flight-pick')
             : null;
-          check("已选航班卡片上可取消", !!unpick && textOf(unpick) === "取消");
+          check("已关注航班卡片上可取消", !!unpick && textOf(unpick) === "取消");
           if (unpick) {
             unpick.click();
             await nextTick();
             var afterUnpick = window.__testStore.ctripSettings.selectedFlights;
             check(
-              "取消后移除设置里的合适航班",
+              "取消后移除设置里的关注航班",
               !afterUnpick || !afterUnpick["YIH-CGQ:y_s_c_f"]
             );
             var cardAfterUnpick = document.querySelector(
@@ -885,7 +885,7 @@
         }
       }
 
-      // 4d. 其它页面（仪表盘）修改合适航班后，弹窗通过 ctripSettings 变化同步。
+      // 4d. 其它页面（仪表盘）修改关注航班后，弹窗通过 ctripSettings 变化同步。
       window.__testStore.ctripSettings = {
         autoCollect: true,
         selectedFlights: { "YIH-CGQ:y_s_c_f": ["MU2453|08:10|11:45"] }
@@ -899,7 +899,7 @@
       );
       var syncItem = syncCard ? syncCard.querySelector(".selected-flight") : null;
       check(
-        "弹窗响应 ctripSettings 变化并显示同步的合适航班",
+        "弹窗响应 ctripSettings 变化并显示同步的关注航班",
         !!syncItem &&
           textOf(syncItem).indexOf("MU2453") !== -1 &&
           textOf(syncItem).indexOf("¥560") !== -1
@@ -911,7 +911,7 @@
       });
       await nextTick();
 
-      // 4e. 已选合适航班在本次采集里没有出现时，卡片显示「本次未出现」且不重复提示。
+      // 4e. 已关注航班在本次采集里没有出现时，卡片显示「本次未出现」且不重复提示。
       window.__testStore.ctripRoutes[window.__testRouteAKey].latest.flights =
         window.__testStore.ctripRoutes[window.__testRouteAKey].latest.flights.filter(
           function (f) { return f.no !== "MU2453"; }
@@ -932,7 +932,7 @@
         ? missingCard.querySelector(".selected-flight")
         : null;
       check(
-        "已选航班本次未出现时显示本次未出现",
+        "已关注航班本次未出现时显示本次未出现",
         !!missingItem &&
           textOf(missingItem).indexOf("本次未出现") !== -1 &&
           textOf(missingItem).split("本次未出现").length === 2

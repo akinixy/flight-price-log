@@ -276,7 +276,7 @@ async function main() {
     }))()`);
     check(
       "仪表盘真实页面加载且空状态正确",
-      /手动标记合适航班/.test(dashInitial.subtitle || "") &&
+      /关注航班后对比/.test(dashInitial.subtitle || "") &&
         dashInitial.summaryCards === 6 &&
         dashInitial.emptyPanels.includes("暂无航线数据") &&
         dashInitial.exportDisabled === true,
@@ -393,7 +393,7 @@ async function main() {
       JSON.stringify(popupAfterCollect)
     );
 
-    // 6. 弹窗里展开明细、设为合适、取消、再次设为合适
+    // 6. 弹窗里展开明细、关注、取消、再次关注
     const expandInfo = await popup.evaluate(`(() => {
       const btn = document.querySelector('.route-card [data-action="expand"]');
       if (!btn) return { clicked: false };
@@ -411,7 +411,7 @@ async function main() {
       badge: document.querySelectorAll('.flight-badge').length
     }))()`);
     check(
-      "弹窗明细行可展开且提供设为合适按钮",
+      "弹窗明细行可展开且提供关注按钮",
       expandInfo.clicked && popupRows.rows > 0 && popupRows.picks === popupRows.rows && popupRows.badge === 0,
       JSON.stringify(popupRows)
     );
@@ -424,7 +424,7 @@ async function main() {
     await waitFor(
       () => popup.evaluate("document.querySelectorAll('.selected-flight').length > 0"),
       5000,
-      "弹窗设为合适后出现已选行"
+      "弹窗关注后出现已关注行"
     );
     const popupPicked = await popup.evaluate(`(() => {
       const row = document.querySelector('.selected-flight');
@@ -442,7 +442,7 @@ async function main() {
     const selectedMap = settingsAfterPick.selectedFlights || {};
     const groupKey = Object.keys(selectedMap)[0];
     check(
-      "弹窗设为合适写入 ctripSettings.selectedFlights 并刷新卡片",
+      "弹窗关注写入 ctripSettings.selectedFlights 并刷新卡片",
       popupPicked.selected === 1 &&
         popupPicked.cardSelected === 1 &&
         popupPicked.highlighted === 1 &&
@@ -453,11 +453,11 @@ async function main() {
       JSON.stringify({ selectedMap, text: popupPicked.text })
     );
 
-    // 7. 仪表盘通过 onChanged 实时同步合适航班选择
+    // 7. 仪表盘通过 onChanged 实时同步关注航班选择
     await waitFor(
       () => dashboard.evaluate("document.querySelectorAll('.selected-bar').length > 0"),
       10000,
-      "仪表盘同步已选合适航班"
+      "仪表盘同步已关注航班"
     );
     const dashPicked = await dashboard.evaluate(`(() => ({
       bar: document.querySelectorAll('.selected-bar').length,
@@ -471,14 +471,14 @@ async function main() {
       bestBadges: document.querySelectorAll('.best-badge, .date-card.is-best, tr.is-best-row, .best-cell').length
     }))()`);
     check(
-      "仪表盘实时同步已选航班（chip、矩阵高亮、日期对比、提示）",
+      "仪表盘实时同步已关注航班（chip、矩阵高亮、日期对比、提示）",
       dashPicked.bar === 1 &&
         dashPicked.chips.length === 1 &&
         dashPicked.selectedRows === 1 &&
         dashPicked.dateCards === 1 &&
         dashPicked.dateCardPicks === 1 &&
         dashPicked.bestBadges === 0 &&
-        /已选 1 班合适航班/.test(dashPicked.hint || ""),
+        /已关注 1 班航班/.test(dashPicked.hint || ""),
       JSON.stringify(dashPicked)
     );
 
@@ -495,7 +495,7 @@ async function main() {
       cardSelected: document.querySelectorAll('.route-card.has-selected').length
     }))()`);
     check(
-      "仪表盘取消合适航班后弹窗实时同步恢复",
+      "仪表盘取消关注航班后弹窗实时同步恢复",
       syncBack.selected === 0 && syncBack.prompt === 1 && syncBack.cardSelected === 0,
       JSON.stringify(syncBack)
     );
