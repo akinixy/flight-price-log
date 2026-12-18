@@ -111,10 +111,23 @@
     "MU5101|07:00|09:15": series("MU5101", "东方航空", "07:00", "09:15", [[t2, 1680], [t3, 1680]])
   }, t3 - 120000);
 
+  // 预览页预置合适航班，截图里展示 1.5.0 的主打功能。
+  store.ctripSettings = {
+    autoCollect: true,
+    selectedFlights: {
+      "SHA-PEK:y_s_c_f": ["MU5101|07:00|09:15"]
+    }
+  };
+
   window.chrome = window.chrome || {};
   window.chrome.storage = {
     local: {
-      get: async function () { return { ctripRoutes: store.ctripRoutes }; },
+      get: async function (key) {
+        var keys = Array.isArray(key) ? key : [key];
+        var result = {};
+        keys.forEach(function (name) { result[name] = store[name]; });
+        return result;
+      },
       set: async function (obj) { Object.assign(store, obj); }
     },
     onChanged: { addListener: function () {} }
