@@ -2,6 +2,7 @@
   "use strict";
 
   var ROUTES_KEY = "ctripRoutes";
+  var SETTINGS_KEY = "ctripSettings";
   var MAX_MATRIX_ROWS = 30;
   var MAX_HISTORY_ROWS = 80;
 
@@ -23,10 +24,13 @@
   };
 
   var routes = {};
+  var selectedFlights = {};
   var groups = [];
   var currentGroupKey = null;
   var currentDate = null;
   var currentSeriesId = null;
+  // 矩阵是否展开到全部行：按航线组记住展开状态，未展开过的组默认显示 30 行。
+  var matrixExpanded = Object.create(null);
 
   // 矩阵排序：与弹窗「航班明细」一致，按价格 / 用时 / 起飞，可切换升降序。
   var MATRIX_SORTS = [
@@ -92,6 +96,56 @@
       if (groups[i].key === currentGroupKey) return groups[i];
     }
     return null;
+  }
+
+  function selectedIdentities(group) {
+    if (!group) return [];
+    var list = selectedFlights[group.key];
+    return Array.isArray(list) ? list : [];
+  }
+
+  function flightLabel(item) {
+    return (
+      (item.no || "航班") +
+      (item.departTime ? " " + item.departTime + "→" + item.arriveTime : "")
+    );
+  }
+
+  function toggleSelected(identity) {
+    var group = selectedGroup();
+    if (!group || !identity) return;
+    var next = Object.assign({}, selectedFlights);
+    var list = Array.isArray(next[group.key]) ? next[group.key].slice() : [];
+    var index = list.indexOf(identity);
+    if (index === -1) list.push(identity);
+    else list.splice(index, 1);
+    if (list.length) next[group.key] = list;
+    else delete next[group.key];
+    selectedFlights = next;
+    saveSelectedFlights(group.key, list);
+    renderGroupViews();
+  }
+
+  function saveSelectedFlights(groupKey, list) {
+    chrome.storage.local
+      .get(SETTINGS_KEY)
+      .then(function (data) {
+        var current = data && data[SETTINGS_KEY] ? data[SETTINGS_KEY] : {};
+        var payload = {};
+        payload[SETTINGS_KEY] = Object.assign({}, current, {
+          selectedFlights: CtripFlight.mergeSelectedFlights(
+            current.selectedFlights,
+            groupKey,
+            list
+          ),
+        });
+        return chrome.storage.local.set(payload);
+      })
+      .catch(function (error) {
+        renderError(
+          error && error.message ? error.message : "保存合适航班失败"
+        );
+      });
   }
 
   function selectedDateEntry(group) {
@@ -180,28 +234,31 @@
       return;
     }
 
-    var bestDates = group.dates.filter(function (entry) {
-      return entry.currentPrice !== null && entry.currentPrice === group.currentMin;
-    });
+    var picks = model.selectedFlightComparison(group, selectedFlights);
+    var hasPicks = picks.flights.length > 0;
 
-    refs.dateHint.textContent =
-      group.dates.length > 1
-        ? bestDates.length > 1
-          ? "共 " + group.dates.length + " 个日期，最低价并列：" +
-            bestDates
-              .map(function (entry) {
-                return dateText(entry.date);
-              })
-              .join("、")
-          : "共 " + group.dates.length + " 个日期，最低价日期为 " +
-            dateText(group.lowestDate)
-        : "只有一个日期，再打开另一个日期后可以对比";
+    refs.dateHint.textContent = hasPicks
+      ? "已选 " + picks.flights.length + " 班合适航班 · " +
+        (picks.matchedDates
+          ? picks.matchedDates + " 个日期有它的价格"
+          : "当前日期还没有它的价格")
+      : "还没有标记合适航班 · 在「航班 × 日期」里点「设为合适」";
+
+    if (!hasPicks) {
+      var promptWrap = el("div", "pick-prompt-box");
+      promptWrap.appendChild(
+        el(
+          "p",
+          "pick-prompt",
+          "在下方「航班 × 日期」或展开弹窗的航班明细，把合适的航班设为「合适」，这里会对比它在不同日期的价格。"
+        )
+      );
+      refs.dateOverview.appendChild(promptWrap);
+    }
 
     var wrap = el("div", "date-overview");
     group.dates.forEach(function (entry) {
       var active = entry.date === currentDate;
-      var isBest =
-        entry.currentPrice !== null && entry.currentPrice === group.currentMin;
       var card = el(
         "button",
         "date-card" + (active ? " is-active" : "")
@@ -209,27 +266,57 @@
       card.type = "button";
       card.setAttribute("data-card-date", entry.date);
       card.setAttribute("aria-pressed", active ? "true" : "false");
-      if (isBest) card.classList.add("is-best");
 
       var top = el("div", "date-card-top");
-      var title = el("span", "date-card-date", dateText(entry.date));
-      if (isBest) {
-        title.appendChild(el("span", "best-badge", "最低"));
+      top.appendChild(el("span", "date-card-date", dateText(entry.date)));
+
+      var pickRow = hasPicks
+        ? picks.rows.filter(function (row) {
+            return row.date === entry.date;
+          })[0] || null
+        : null;
+
+      if (hasPicks && pickRow && pickRow.count) {
+        var pickBox = el("span", "date-card-picks");
+        picks.flights.forEach(function (item) {
+          var value = pickRow.prices[item.identity];
+          var line = el("span", "date-card-pick");
+          line.appendChild(el("span", "date-card-pick-no", item.no || "航班"));
+          line.appendChild(
+            el(
+              "span",
+              "date-card-pick-price" + (value === null ? " is-missing" : ""),
+              value === null ? "无" : price(value)
+            )
+          );
+          pickBox.appendChild(line);
+        });
+        top.appendChild(pickBox);
+      } else if (hasPicks) {
+        top.appendChild(el("span", "date-card-price is-missing", "—"));
+      } else {
+        top.appendChild(el("span", "date-card-price", price(entry.currentPrice)));
       }
-      top.appendChild(title);
-      top.appendChild(el("span", "date-card-price", price(entry.currentPrice)));
       card.appendChild(top);
 
       var meta = el("div", "date-card-meta");
-      meta.appendChild(el("span", "", "历史最低 " + price(entry.historyMin)));
-      meta.appendChild(el("span", "", "记录 " + entry.flightCount + " 班"));
-      if (entry.seriesCount) {
-        meta.appendChild(el("span", "", entry.seriesCount + " 个航班序列"));
-      }
-      if (entry.delta !== null) {
-        meta.appendChild(
-          el("span", deltaClass(entry.delta), "较上次 " + deltaText(entry.delta))
-        );
+      if (hasPicks) {
+        if (pickRow && pickRow.count) {
+          meta.appendChild(
+            el("span", "", "合适航班合计 " + price(pickRow.total))
+          );
+        } else {
+          meta.appendChild(el("span", "is-missing", "合适航班本次未出现"));
+        }
+        meta.appendChild(el("span", "", "记录 " + entry.flightCount + " 班"));
+      } else {
+        meta.appendChild(el("span", "", "记录 " + entry.flightCount + " 班"));
+        if (entry.seriesCount) {
+          meta.appendChild(el("span", "", entry.seriesCount + " 个航班序列"));
+        }
+        if (entry.updatedAt !== null) {
+          meta.appendChild(el("span", "", "最近记录 " + timeText(entry.updatedAt)));
+        }
       }
       card.appendChild(meta);
 
@@ -244,6 +331,14 @@
     refs.dateOverview.appendChild(wrap);
   }
 
+  function appendCell(tr, text, numeric, missing) {
+    var td = document.createElement("td");
+    td.textContent = text;
+    if (numeric) td.className = "numeric";
+    if (missing) td.classList.add("is-missing");
+    tr.appendChild(td);
+  }
+
   function renderComparison(group) {
     clear(refs.comparison);
     if (!group || !group.dates.length) {
@@ -251,55 +346,67 @@
       return;
     }
 
-    var comparison = model.buildComparison(group);
+    var picks = model.selectedFlightComparison(group, selectedFlights);
+    var hasPicks = picks.flights.length > 0;
     var wrap = el("div", "table-wrap");
     var table = el("table", "data-table");
     var thead = document.createElement("thead");
     var headRow = document.createElement("tr");
-    ["日期", "当前最低", "历史最低", "较上次", "比组内最低", "最低航班", "航班数", "最近记录"].forEach(
-      function (label, index) {
-        var th = document.createElement("th");
-        th.textContent = label;
-        if (index >= 1 && index <= 4) th.className = "numeric";
-        headRow.appendChild(th);
-      }
-    );
+
+    var columns = hasPicks
+      ? ["日期"].concat(
+          picks.flights.map(function (item) {
+            return flightLabel(item);
+          }),
+          ["合计", "航班数", "最近记录"]
+        )
+      : ["日期", "当前价", "航班数", "最近记录"];
+    columns.forEach(function (label) {
+      var th = document.createElement("th");
+      th.textContent = label;
+      if (label !== "日期" && label !== "最近记录") th.className = "numeric";
+      headRow.appendChild(th);
+    });
     thead.appendChild(headRow);
     table.appendChild(thead);
 
     var tbody = document.createElement("tbody");
-    comparison.rows.forEach(function (row) {
+    group.dates.forEach(function (entry) {
       var tr = document.createElement("tr");
-      if (row.isBest) tr.className = "is-best-row";
-      var cells = [
-        dateText(row.date),
-        price(row.currentPrice),
-        price(row.historyMin),
-        deltaText(row.delta) || "—",
-        row.isBest ? "最低" : row.fromBest === null ? "—" : "+" + price(row.fromBest),
-        row.cheapestFlight || "—",
-        String(row.flightCount),
-        timeText(row.updatedAt),
-      ];
-      cells.forEach(function (text, index) {
-        var td = document.createElement("td");
-        td.textContent = text;
-        if (index >= 1 && index <= 4) td.className = "numeric";
-        if (index === 1 && row.isBest) td.classList.add("best-cell");
-        tr.appendChild(td);
-      });
+      appendCell(tr, dateText(entry.date), false, false);
+      if (hasPicks) {
+        var pickRow =
+          picks.rows.filter(function (row) {
+            return row.date === entry.date;
+          })[0] || null;
+        picks.flights.forEach(function (item) {
+          var value =
+            pickRow && pickRow.prices[item.identity] !== undefined
+              ? pickRow.prices[item.identity]
+              : null;
+          appendCell(tr, value === null ? "—" : price(value), true, value === null);
+        });
+        appendCell(
+          tr,
+          pickRow && pickRow.count ? price(pickRow.total) : "—",
+          true,
+          !(pickRow && pickRow.count)
+        );
+      } else {
+        appendCell(
+          tr,
+          price(entry.currentPrice),
+          true,
+          entry.currentPrice === null
+        );
+      }
+      appendCell(tr, String(entry.flightCount), true, false);
+      appendCell(tr, timeText(entry.updatedAt), false, false);
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
     wrap.appendChild(table);
     refs.comparison.appendChild(wrap);
-  }
-
-  function findSeries(list, date, identity) {
-    for (var i = 0; i < list.length; i += 1) {
-      if (list[i].date === date && list[i].identity === identity) return list[i];
-    }
-    return null;
   }
 
   function selectFlight(date, identity) {
@@ -341,9 +448,25 @@
           matrixSort.direction = "asc";
         }
         renderMatrix(selectedGroup());
+        // 排序条会被整块重建，把焦点放回刚点击的排序按钮，避免键盘操作丢失焦点。
+        var activeButton = refs.matrix.querySelector(
+          '.matrix-sort .sort-button[data-sort="' + sort.key + '"]'
+        );
+        if (activeButton && typeof activeButton.focus === "function") {
+          activeButton.focus({ preventScroll: true });
+        }
       });
       bar.appendChild(button);
     });
+    if (matrixSort.mode === "price") {
+      bar.appendChild(
+        el(
+          "span",
+          "matrix-sort-note",
+          "价格按 " + dateText(currentDate) + " 这一列排序"
+        )
+      );
+    }
     return bar;
   }
 
@@ -354,14 +477,40 @@
       return;
     }
 
+    var expanded = !!matrixExpanded[group.key];
     var matrix = model.buildMatrix(group, {
-      maxRows: MAX_MATRIX_ROWS,
+      maxRows: expanded ? 0 : MAX_MATRIX_ROWS,
       sortBy: matrixSort.mode,
       direction: matrixSort.direction,
+      sortDate: currentDate,
+      keepIdentities: selectedIdentities(group),
     });
     if (!matrix.rows.length) {
       refs.matrix.appendChild(el("div", "empty-panel", "暂无当前航班价格"));
       return;
+    }
+
+    var chosen = selectedIdentities(group);
+    var picks = model.selectedFlightComparison(group, selectedFlights);
+    var hasPicks = picks.flights.length > 0;
+    if (hasPicks) {
+      var pickBar = el("div", "selected-bar");
+      pickBar.appendChild(el("span", "selected-bar-label", "合适航班"));
+      picks.flights.forEach(function (item) {
+        var chip = el("span", "selected-chip");
+        chip.appendChild(el("span", "", flightLabel(item)));
+        var remove = el("button", "selected-chip-remove", "取消");
+        remove.type = "button";
+        remove.setAttribute("data-action", "toggle-pick");
+        remove.setAttribute("data-pick-id", item.identity);
+        remove.setAttribute("aria-label", "取消合适航班：" + (item.no || "航班"));
+        remove.addEventListener("click", function () {
+          toggleSelected(item.identity);
+        });
+        chip.appendChild(remove);
+        pickBar.appendChild(chip);
+      });
+      refs.matrix.appendChild(pickBar);
     }
 
     refs.matrix.appendChild(buildMatrixSortBar());
@@ -376,6 +525,7 @@
     matrix.dates.forEach(function (date) {
       var th = document.createElement("th");
       th.textContent = dateText(date.date);
+      if (date.date === currentDate) th.className = "is-sorted";
       headRow.appendChild(th);
     });
     thead.appendChild(headRow);
@@ -384,11 +534,35 @@
     var tbody = document.createElement("tbody");
     matrix.rows.forEach(function (row) {
       var tr = document.createElement("tr");
+      if (chosen.indexOf(row.identity) !== -1) tr.className = "is-selected-row";
       var flightCell = document.createElement("td");
       var flightBox = el("div", "matrix-flight");
+      var nameRow = el("div", "matrix-flight-head");
       var name = document.createElement("strong");
       name.textContent = row.no || "—";
-      flightBox.appendChild(name);
+      nameRow.appendChild(name);
+      var isChosen = chosen.indexOf(row.identity) !== -1;
+      var pick = el(
+        "button",
+        "matrix-pick" + (isChosen ? " is-selected" : ""),
+        isChosen ? "已选" : "设为合适"
+      );
+      pick.type = "button";
+      pick.setAttribute("data-action", "toggle-pick");
+      pick.setAttribute("data-pick-id", row.identity);
+      pick.setAttribute("aria-pressed", isChosen ? "true" : "false");
+      pick.setAttribute(
+        "aria-label",
+        (isChosen ? "取消合适航班：" : "设为合适航班：") + (row.no || "航班")
+      );
+      pick.addEventListener("click", function (event) {
+        if (event && typeof event.stopPropagation === "function") {
+          event.stopPropagation();
+        }
+        toggleSelected(row.identity);
+      });
+      nameRow.appendChild(pick);
+      flightBox.appendChild(nameRow);
       flightBox.appendChild(
         el(
           "span",
@@ -432,14 +606,30 @@
     wrap.appendChild(table);
     refs.matrix.appendChild(wrap);
 
-    if (matrix.hiddenCount > 0) {
-      refs.matrix.appendChild(
-        el(
-          "p",
-          "matrix-more",
-          "仅显示覆盖日期最多的 " + matrix.rows.length + " 行，共 " + matrix.totalRows + " 行"
-        )
+    if (matrix.totalRows > MAX_MATRIX_ROWS) {
+      var toggle = el(
+        "button",
+        "matrix-toggle",
+        expanded ? "收起" : "显示全部 " + matrix.totalRows + " 行"
       );
+      toggle.type = "button";
+      toggle.setAttribute("data-action", "toggle-matrix-rows");
+      toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+      toggle.addEventListener("click", function () {
+        if (expanded) {
+          delete matrixExpanded[group.key];
+        } else {
+          matrixExpanded[group.key] = true;
+        }
+        renderMatrix(group);
+        var nextToggle = refs.matrix.querySelector(
+          '.matrix-toggle[data-action="toggle-matrix-rows"]'
+        );
+        if (nextToggle && typeof nextToggle.focus === "function") {
+          nextToggle.focus({ preventScroll: true });
+        }
+      });
+      refs.matrix.appendChild(toggle);
     }
   }
 
@@ -523,6 +713,7 @@
     }
 
     var seriesList = model.buildSeriesList(group);
+    var chosen = selectedIdentities(group);
     var seriesEntry = null;
     if (currentSeriesId) {
       for (var i = 0; i < seriesList.length; i += 1) {
@@ -538,11 +729,18 @@
     }
 
     if (!seriesEntry) {
-      // 默认选中当天当前价最低的航班；同价再按起飞时间排序。
+      // 优先显示当前日期里用户标记的合适航班；没有标记时再按起飞时间取第一个。
       var dateSeries = seriesList.filter(function (entry) {
         return entry.date === currentDate;
       });
       dateSeries.sort(function (a, b) {
+        var aChosen = chosen.indexOf(a.identity) !== -1 ? 0 : 1;
+        var bChosen = chosen.indexOf(b.identity) !== -1 ? 0 : 1;
+        if (aChosen !== bChosen) return aChosen - bChosen;
+        // 没有标记合适航班时按起飞时间取第一班，不再围绕最低价选默认航班。
+        var aDepart = format.clockMinutes(a.departTime);
+        var bDepart = format.clockMinutes(b.departTime);
+        if (aDepart !== bDepart) return aDepart - bDepart;
         var aPrice =
           a.stats && typeof a.stats.current === "number"
             ? a.stats.current
@@ -551,8 +749,7 @@
           b.stats && typeof b.stats.current === "number"
             ? b.stats.current
             : Infinity;
-        if (aPrice !== bPrice) return aPrice - bPrice;
-        return String(a.departTime).localeCompare(String(b.departTime));
+        return aPrice - bPrice;
       });
       seriesEntry = dateSeries[0] || null;
     }
@@ -617,7 +814,7 @@
         change: routeEntry.delta,
       };
       note =
-        "这个日期还没有每班价格历史，当前显示航线最低价；再打开一次航班页后会开始记录每班价格。";
+        "这个日期还没有每班价格历史，当前显示航线价格曲线；再打开一次航班页后会开始记录每班价格。";
     }
 
     if (note) {
@@ -654,6 +851,11 @@
     var active = document.activeElement;
     if (!active || !active.getAttribute) return null;
 
+    var pickId = active.getAttribute("data-pick-id");
+    if (pickId) {
+      return '[data-action="toggle-pick"][data-pick-id="' + cssEscape(pickId) + '"]';
+    }
+
     var chipDate = active.getAttribute("data-chip-date");
     if (chipDate) return '[data-chip-date="' + cssEscape(chipDate) + '"]';
 
@@ -662,6 +864,15 @@
 
     if (active.hasAttribute("data-series-select")) {
       return "[data-series-select]";
+    }
+
+    var sortKey = active.getAttribute("data-sort");
+    if (sortKey) {
+      return '.matrix-sort .sort-button[data-sort="' + cssEscape(sortKey) + '"]';
+    }
+
+    if (active.getAttribute("data-action") === "toggle-matrix-rows") {
+      return '.matrix-toggle[data-action="toggle-matrix-rows"]';
     }
 
     var priceDate = active.getAttribute("data-price-date");
@@ -722,6 +933,14 @@
 
   function renderAll() {
     groups = model.buildGroups(routes);
+    // 清理已删除航线组的矩阵展开状态，避免状态表无限增长。
+    Object.keys(matrixExpanded).forEach(function (key) {
+      var exists = false;
+      for (var i = 0; i < groups.length; i += 1) {
+        if (groups[i].key === key) exists = true;
+      }
+      if (!exists) delete matrixExpanded[key];
+    });
     if (refs.exportReportButton) {
       refs.exportReportButton.disabled = !groups.length;
     }
@@ -757,13 +976,19 @@
   }
 
   function load() {
-    return chrome.storage.local.get([ROUTES_KEY]).then(function (data) {
-      routes =
-        data && data[ROUTES_KEY] && typeof data[ROUTES_KEY] === "object"
-          ? data[ROUTES_KEY]
-          : {};
-      renderAll();
-    });
+    return chrome.storage.local
+      .get([ROUTES_KEY, SETTINGS_KEY])
+      .then(function (data) {
+        routes =
+          data && data[ROUTES_KEY] && typeof data[ROUTES_KEY] === "object"
+            ? data[ROUTES_KEY]
+            : {};
+        var settings = data && data[SETTINGS_KEY] ? data[SETTINGS_KEY] : {};
+        selectedFlights = CtripFlight.normalizeSelectedFlights(
+          settings.selectedFlights
+        );
+        renderAll();
+      });
   }
 
   refs.groupSelect.addEventListener("change", function () {
@@ -805,6 +1030,13 @@
       if (areaName && areaName !== "local") return;
       if (changes && changes[ROUTES_KEY]) {
         routes = changes[ROUTES_KEY].newValue || {};
+        renderAll();
+      }
+      if (changes && changes[SETTINGS_KEY]) {
+        var settings = changes[SETTINGS_KEY].newValue || {};
+        selectedFlights = CtripFlight.normalizeSelectedFlights(
+          settings.selectedFlights
+        );
         renderAll();
       }
     });

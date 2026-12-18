@@ -159,6 +159,21 @@ test("非携程来源的消息被忽略", async () => {
   assert.equal(storage.ctripRoutes, undefined);
 });
 
+test("扩展自身页面发送的删除与清空消息被接受", async () => {
+  const storage = freshStorage();
+  loadBackground(storage);
+  const extensionSender = { tab: { url: "chrome-extension://abcdefghijklmnop/src/popup/popup.html" } };
+
+  await send({ type: "RECORD_SNAPSHOT", payload: makeSnapshot(Date.now()), pageStartedAt: 1 });
+  const deleted = await send({ type: "DELETE_ROUTE", key: KEY }, extensionSender);
+  assert.equal(deleted.ok, true);
+  assert.equal(storage.ctripRoutes[KEY], undefined);
+
+  const cleared = await send({ type: "CLEAR_ALL" }, extensionSender);
+  assert.equal(cleared.ok, true);
+  assert.equal(typeof storage.ctripClearedAt, "number");
+});
+
 test("DELETE_ROUTE 删除航线并写入墓碑", async () => {
   const storage = freshStorage();
   loadBackground(storage);

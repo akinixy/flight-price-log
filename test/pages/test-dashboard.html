@@ -99,6 +99,7 @@
 
   // 单独一组：同一天三班，价格 / 用时 / 起飞的排序结果各不相同，
   // 用来验证矩阵排序按钮是否真的生效。updatedAt 设为最早，避免抢走默认选中的组。
+  // 再加一天：两天的价格顺序不同，用来验证价格按选中日期那一列排序。
   var KEY_SORT = "oneway:YIH-CGQ:2026-12-01:y";
   store.ctripRoutes[KEY_SORT] = {
     key: "x", originCode: "YIH", originName: "宜昌", destCode: "CGQ", destName: "长春",
@@ -120,15 +121,61 @@
       "MU3001|12:00|14:00": series("MU3001", "12:00", "14:00", [[1500, 500]])
     }
   };
+  var KEY_SORT_2 = "oneway:YIH-CGQ:2026-12-02:y";
+  store.ctripRoutes[KEY_SORT_2] = {
+    key: "x", originCode: "YIH", originName: "宜昌", destCode: "CGQ", destName: "长春",
+    departDate: "2026-12-02", cabin: "y", currency: "CNY",
+    url: "https://flights.ctrip.com/online/list/oneway-yih-cgq?depdate=2026-12-02&cabin=y",
+    createdAt: 300, updatedAt: 300,
+    latest: {
+      t: 1600, minPrice: 200, minFlightNo: "MU1001",
+      flights: [
+        { no: "MU1001", airline: "甲航空", departTime: "06:00", arriveTime: "10:00", transfers: 0, price: 200 },
+        { no: "MU2001", airline: "乙航空", departTime: "08:00", arriveTime: "09:30", transfers: 0, price: 800 }
+      ]
+    },
+    history: [{ t: 1600, minPrice: 200, minFlightNo: "MU1001" }],
+    flightHistory: {
+      "MU1001|06:00|10:00": series("MU1001", "06:00", "10:00", [[1600, 200]]),
+      "MU2001|08:00|09:30": series("MU2001", "08:00", "09:30", [[1600, 800]])
+    }
+  };
+
+  // 32 班同一天，用来验证矩阵默认显示 30 行、可展开全部与收起。
+  var KEY_MANY = "oneway:CKG-SZX:2026-12-05:y";
+  var manyFlights = [];
+  for (var mf = 1; mf <= 32; mf += 1) {
+    manyFlights.push({
+      no: "MU40" + (mf < 10 ? "0" : "") + mf,
+      airline: "丁航空",
+      departTime: "08:00",
+      arriveTime: "10:00",
+      transfers: 0,
+      price: 500 + mf
+    });
+  }
+  store.ctripRoutes[KEY_MANY] = {
+    key: "x", originCode: "CKG", originName: "重庆", destCode: "SZX", destName: "深圳",
+    departDate: "2026-12-05", cabin: "y", currency: "CNY",
+    url: "https://flights.ctrip.com/online/list/oneway-ckg-szx?depdate=2026-12-05&cabin=y",
+    createdAt: 200, updatedAt: 200,
+    latest: { t: 1700, minPrice: 501, minFlightNo: "MU4001", flights: manyFlights },
+    history: [{ t: 1700, minPrice: 501, minFlightNo: "MU4001" }],
+    flightHistory: {}
+  };
 
   window.__testStore = store;
   window.chrome = window.chrome || {};
+  var changeListeners = [];
   window.chrome.storage = {
     local: {
-      get: async function () { return { ctripRoutes: store.ctripRoutes }; },
+      get: async function () { return { ctripRoutes: store.ctripRoutes, ctripSettings: store.ctripSettings }; },
       set: async function (obj) { Object.assign(store, obj); }
     },
-    onChanged: { addListener: function () {} }
+    onChanged: { addListener: function (fn) { changeListeners.push(fn); } }
+  };
+  window.__testEmitChange = function (changes) {
+    changeListeners.forEach(function (fn) { fn(changes, "local"); });
   };
 })();
 </script>
@@ -159,30 +206,43 @@
     var cards = document.querySelectorAll(".summary-card");
     check("统计卡 6 张", cards.length === 6);
     var groupOptions = document.querySelectorAll("#groupSelect option");
-    check("航线组选项 3 个", groupOptions.length === 3);
+    check("航线组选项 4 个", groupOptions.length === 4);
     check("日期芯片 3 个", document.querySelectorAll(".date-chip").length === 3);
     check("日期卡 3 个", document.querySelectorAll(".date-card").length === 3);
     check(
-      "并列最低价都带最低标记",
-      document.querySelectorAll(".best-badge").length === 2
+      "日期卡不再标最低价徽章",
+      document.querySelectorAll(".best-badge").length === 0
     );
     check(
-      "日期提示说明并列最低",
-      text(document.getElementById("dateHint")).indexOf("并列") !== -1
+      "日期卡不再使用最低价高亮",
+      document.querySelectorAll(".date-card.is-best").length === 0
     );
-    check("日期明细行 3 行", document.querySelectorAll("#comparison tbody tr").length === 3);
     check(
-      "日期明细并列行都标最低",
-      document.querySelectorAll("#comparison tr.is-best-row").length === 2
+      "没有合适航班时日期提示引导去选择",
+      text(document.getElementById("dateHint")).indexOf("合适航班") !== -1 &&
+        !!document.querySelector(".pick-prompt-box")
+    );
+    check(
+      "没有合适航班时日期明细不按最低价高亮",
+      document.querySelectorAll("#comparison tr.is-best-row").length === 0
+    );
+    check(
+      "没有合适航班时日期明细列不再以最低价为核心",
+      text(document.querySelector("#comparison thead")).indexOf("最低航班") === -1 &&
+        text(document.querySelector("#comparison thead")).indexOf("当前价") !== -1
+    );
+    check(
+      "没有合适航班时矩阵行没有合适高亮",
+      document.querySelectorAll(".matrix-table tr.is-selected-row").length === 0
     );
     check("矩阵存在", !!document.querySelector(".matrix-table"));
     check("趋势图 SVG 存在", !!document.querySelector(".trend-chart svg"));
     var trendSelect = document.querySelector("#trendBody select");
     check(
-      "默认选中最低价航班",
+      "未选合适航班时趋势默认按起飞时间选第一班",
       !!trendSelect &&
         !!trendSelect.options[trendSelect.selectedIndex] &&
-        trendSelect.options[trendSelect.selectedIndex].textContent.indexOf("CA1832") !== -1
+        trendSelect.options[trendSelect.selectedIndex].textContent.indexOf("MU5101") !== -1
     );
     check("历史表存在", !!document.querySelector(".trend-chart + .table-wrap"));
     check(
@@ -229,11 +289,21 @@
     var sortButtons = document.querySelectorAll(".matrix-sort .sort-button");
     check("矩阵提供三个排序按钮", sortButtons.length === 3);
     check(
-      "矩阵默认按价格升序",
+      "矩阵默认按当前选中日期的价格升序",
       JSON.stringify(matrixOrder()) === JSON.stringify(["MU3001", "MU2001", "MU1001"])
+    );
+    check(
+      "价格排序说明指出按选中日期这一列",
+      text(document.querySelector(".matrix-sort-note")).indexOf("12月1日") !== -1
+    );
+    var sortedHeads = document.querySelectorAll(".matrix-table thead th.is-sorted");
+    check(
+      "选中日期表头高亮",
+      sortedHeads.length === 1 && text(sortedHeads[0]).indexOf("12月1日") !== -1
     );
     var durationButton = document.querySelector('.matrix-sort .sort-button[data-sort="duration"]');
     var departButton = document.querySelector('.matrix-sort .sort-button[data-sort="depart"]');
+    var priceButton = document.querySelector('.matrix-sort .sort-button[data-sort="price"]');
     if (durationButton) {
       durationButton.click();
       await nextTick();
@@ -256,6 +326,162 @@
         JSON.stringify(matrixOrder()) === JSON.stringify(["MU3001", "MU2001", "MU1001"])
       );
     }
+
+    // 切换到第二天：价格按 12月2日 那一列排序，缺价的 MU3001 排在最后。
+    var secondChip = document.querySelector('.date-chip[data-chip-date="2026-12-02"]');
+    if (secondChip && priceButton) {
+      secondChip.click();
+      await nextTick();
+      priceButton.click();
+      await nextTick();
+      check(
+        "切换到另一天后价格按新选中日期列排序",
+        JSON.stringify(matrixOrder()) === JSON.stringify(["MU1001", "MU2001", "MU3001"])
+      );
+      check(
+        "日期切换后高亮新的选中日期表头",
+        document.querySelectorAll(".matrix-table thead th.is-sorted").length === 1 &&
+          text(document.querySelector(".matrix-table thead th.is-sorted")).indexOf("12月2日") !== -1
+      );
+      priceButton.click();
+      await nextTick();
+      check(
+        "按选中日期列降序时缺价航班仍排最后",
+        JSON.stringify(matrixOrder()) === JSON.stringify(["MU2001", "MU1001", "MU3001"])
+      );
+    }
+
+    // 矩阵超过 30 行时默认显示 30 行，可展开全部与收起。
+    document.getElementById("groupSelect").value = "CKG-SZX:y";
+    document.getElementById("groupSelect").dispatchEvent(new Event("change"));
+    await nextTick();
+    check(
+      "矩阵默认显示 30 行",
+      document.querySelectorAll(".matrix-table tbody tr").length === 30
+    );
+    var matrixToggle = document.querySelector('.matrix-toggle[data-action="toggle-matrix-rows"]');
+    check(
+      "超过 30 行时显示全部按钮",
+      !!matrixToggle && text(matrixToggle).indexOf("显示全部 32 行") !== -1
+    );
+    if (matrixToggle) {
+      matrixToggle.click();
+      await nextTick();
+      check(
+        "点击显示全部后展示 32 行",
+        document.querySelectorAll(".matrix-table tbody tr").length === 32
+      );
+      check(
+        "展开后按钮文案变为收起",
+        text(document.querySelector('.matrix-toggle[data-action="toggle-matrix-rows"]')) === "收起"
+      );
+      var durationOnMany = document.querySelector('.matrix-sort .sort-button[data-sort="duration"]');
+      if (durationOnMany) {
+        durationOnMany.click();
+        await nextTick();
+        check(
+          "展开后切换排序仍显示 32 行",
+          document.querySelectorAll(".matrix-table tbody tr").length === 32
+        );
+      }
+      var collapseToggle = document.querySelector('.matrix-toggle[data-action="toggle-matrix-rows"]');
+      if (collapseToggle) {
+        collapseToggle.click();
+        await nextTick();
+        check(
+          "再次点击收起为 30 行",
+          document.querySelectorAll(".matrix-table tbody tr").length === 30
+        );
+      }
+    }
+
+    // 合适航班：在矩阵里手动选择一班，日期卡、日期明细、趋势和矩阵高亮都围绕它。
+    document.getElementById("groupSelect").value = "SHA-PEK:y_s_c_f";
+    document.getElementById("groupSelect").dispatchEvent(new Event("change"));
+    await nextTick();
+    var matrixPick = document.querySelector('.matrix-table .matrix-pick[data-action="toggle-pick"]');
+    check("矩阵每行提供设为合适按钮", document.querySelectorAll(".matrix-table .matrix-pick").length >= 2);
+    if (matrixPick) {
+      matrixPick.click();
+      await nextTick();
+      await nextTick();
+      var savedSelection =
+        window.__testStore.ctripSettings &&
+        window.__testStore.ctripSettings.selectedFlights;
+      check(
+        "设为合适写入 ctripSettings.selectedFlights",
+        !!savedSelection &&
+          Array.isArray(savedSelection["SHA-PEK:y_s_c_f"]) &&
+          savedSelection["SHA-PEK:y_s_c_f"].length === 1
+      );
+      check(
+        "矩阵显示合适航班条",
+        !!document.querySelector(".selected-bar") &&
+          text(document.querySelector(".selected-bar")).indexOf("合适航班") !== -1
+      );
+      check(
+        "矩阵选中行有高亮",
+        document.querySelectorAll(".matrix-table tr.is-selected-row").length === 1
+      );
+      check(
+        "日期提示改为合适航班",
+        text(document.getElementById("dateHint")).indexOf("已选 1 班合适航班") !== -1
+      );
+      check(
+        "日期卡用合适航班价格替代最低价",
+        document.querySelectorAll(".date-card-picks").length === 3 &&
+          document.querySelectorAll(".date-card-price").length === 0
+      );
+      check(
+        "日期明细表头改为合适航班列",
+        text(document.querySelector("#comparison thead")).indexOf("合计") !== -1 &&
+          text(document.querySelector("#comparison thead")).indexOf("MU5101") !== -1
+      );
+      check(
+        "日期明细没有最低价高亮行",
+        document.querySelectorAll("#comparison tr.is-best-row").length === 0
+      );
+      var pickedTrendSelect = document.querySelector("#trendBody select");
+      check(
+        "趋势默认显示已选的合适航班",
+        !!pickedTrendSelect &&
+          pickedTrendSelect.options[pickedTrendSelect.selectedIndex].textContent.indexOf("MU5101") !== -1
+      );
+      var unpickChip = document.querySelector(".selected-chip-remove");
+      check("合适航班条可取消", !!unpickChip);
+      if (unpickChip) {
+        unpickChip.click();
+        await nextTick();
+        await nextTick();
+        var afterUnpick =
+          window.__testStore.ctripSettings &&
+          window.__testStore.ctripSettings.selectedFlights;
+        check(
+          "取消后清空设置里的合适航班",
+          !afterUnpick || !afterUnpick["SHA-PEK:y_s_c_f"]
+        );
+        check(
+          "取消后日期卡恢复当前价",
+          document.querySelectorAll(".date-card-picks").length === 0 &&
+            !!document.querySelector(".date-card-price")
+        );
+      }
+    }
+
+    // 跨页面同步：弹窗写入 ctripSettings.selectedFlights 后，仪表盘通过 storage.onChanged 更新。
+    window.__testStore.ctripSettings = {
+      selectedFlights: { "SHA-PEK:y_s_c_f": ["MU5101|07:00|09:15"] }
+    };
+    window.__testEmitChange({
+      ctripSettings: { newValue: window.__testStore.ctripSettings }
+    });
+    await nextTick();
+    check(
+      "仪表盘响应 ctripSettings 变化并显示合适航班",
+      !!document.querySelector(".selected-bar") &&
+        text(document.querySelector(".selected-bar")).indexOf("MU5101") !== -1 &&
+        document.querySelectorAll(".matrix-table tr.is-selected-row").length === 1
+    );
 
     result.setAttribute("data-result", failures.length ? "fail" : "pass");
     result.textContent = failures.length

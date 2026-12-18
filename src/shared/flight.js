@@ -114,6 +114,58 @@
     };
   }
 
+  // 同一身份出现多次时与矩阵口径一致，取价格最低的那条。
+  function findFlightByIdentity(flights, identity) {
+    if (!Array.isArray(flights) || !identity) return null;
+    var found = null;
+    for (var i = 0; i < flights.length; i += 1) {
+      var item = flights[i];
+      if (!item || flightIdentity(item) !== identity) continue;
+      if (
+        !found ||
+        (typeof item.price === "number" &&
+          (typeof found.price !== "number" || item.price < found.price))
+      ) {
+        found = item;
+      }
+    }
+    return found;
+  }
+
+  // 设置里的「合适航班」：航线键 -> 航班身份数组，去重并丢掉无效项。
+  function normalizeSelectedFlights(value) {
+    var result = {};
+    if (!isPlainObject(value)) return result;
+    Object.keys(value).forEach(function (key) {
+      var list = value[key];
+      if (!Array.isArray(list)) return;
+      var cleaned = [];
+      for (var i = 0; i < list.length; i += 1) {
+        var id = list[i];
+        if (typeof id !== "string" || !id) continue;
+        if (cleaned.indexOf(id) === -1) cleaned.push(id);
+      }
+      if (cleaned.length) result[key] = cleaned;
+    });
+    return result;
+  }
+
+  // 把一组选择合并进已存的 selectedFlights：只增减 list 里的身份，保留其它航线组。
+  function mergeSelectedFlights(stored, groupKey, list) {
+    var next = normalizeSelectedFlights(stored);
+    var cleaned = [];
+    if (Array.isArray(list)) {
+      for (var i = 0; i < list.length; i += 1) {
+        var id = list[i];
+        if (typeof id !== "string" || !id) continue;
+        if (cleaned.indexOf(id) === -1) cleaned.push(id);
+      }
+    }
+    if (cleaned.length) next[groupKey] = cleaned;
+    else delete next[groupKey];
+    return next;
+  }
+
   function flightIdentity(flight) {
     if (!flight || typeof flight !== "object") return "";
     var no = normalizeFlightNo(flight.no);
@@ -568,6 +620,9 @@
     normalizePrice: normalizePrice,
     normalizeFlight: normalizeFlight,
     flightIdentity: flightIdentity,
+    findFlightByIdentity: findFlightByIdentity,
+    normalizeSelectedFlights: normalizeSelectedFlights,
+    mergeSelectedFlights: mergeSelectedFlights,
     mergeFlightHistory: mergeFlightHistory,
     mergeFlightHistoryMaps: mergeFlightHistoryMaps,
     summarizeSeries: summarizeSeries,

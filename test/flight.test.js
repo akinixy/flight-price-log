@@ -257,3 +257,54 @@ test("enforceBudgets 单航线裁剪保留最近出现的序列", () => {
   assert.ok(ids.indexOf("MU50|08:00|10:00") !== -1);
   assert.ok(ids.indexOf("MU249|08:00|10:00") !== -1);
 });
+
+test("normalizeSelectedFlights 去重并过滤无效项", () => {
+  const cleaned = flight.normalizeSelectedFlights({
+    "YIH-CGQ:y": ["MU2453|08:10|11:45", "MU2453|08:10|11:45", "", 123],
+    "SHA-PEK:y": [],
+    bad: "not-array",
+  });
+  assert.deepEqual(cleaned, {
+    "YIH-CGQ:y": ["MU2453|08:10|11:45"],
+  });
+  assert.deepEqual(flight.normalizeSelectedFlights(null), {});
+  assert.deepEqual(flight.normalizeSelectedFlights("x"), {});
+});
+
+test("findFlightByIdentity 找到对应航班并忽略无效输入", () => {
+  const list = [
+    { no: "FM9366/FM9071", departTime: "20:25", arriveTime: "10:35+1", price: 520 },
+    { no: "MU2453", departTime: "08:10", arriveTime: "11:45", price: 560 },
+  ];
+  const found = flight.findFlightByIdentity(list, "FM9071+FM9366|20:25|10:35+1");
+  assert.ok(found);
+  assert.equal(found.price, 520);
+  assert.equal(flight.findFlightByIdentity(list, "MU2453|08:10|11:45").no, "MU2453");
+  assert.equal(flight.findFlightByIdentity(list, "CA1111|06:00|08:10"), null);
+  assert.equal(flight.findFlightByIdentity(null, "MU2453|08:10|11:45"), null);
+  assert.equal(flight.findFlightByIdentity(list, ""), null);
+
+  // 同一身份出现多条时取最低价。
+  const dup = [
+    { no: "MU2453", departTime: "08:10", arriveTime: "11:45", price: 900 },
+    { no: "MU2453", departTime: "08:10", arriveTime: "11:45", price: 600 },
+  ];
+  assert.equal(flight.findFlightByIdentity(dup, "MU2453|08:10|11:45").price, 600);
+});
+
+test("mergeSelectedFlights 只替换指定航线组并保留其它组", () => {
+  const stored = {
+    "A-B:y": ["X|08:00|10:00"],
+    "C-D:y": ["Y|09:00|11:00"],
+  };
+  const merged = flight.mergeSelectedFlights(stored, "C-D:y", ["Z|10:00|12:00"]);
+  assert.deepEqual(merged, {
+    "A-B:y": ["X|08:00|10:00"],
+    "C-D:y": ["Z|10:00|12:00"],
+  });
+  const removed = flight.mergeSelectedFlights(stored, "A-B:y", []);
+  assert.deepEqual(removed, { "C-D:y": ["Y|09:00|11:00"] });
+  assert.deepEqual(flight.mergeSelectedFlights(null, "A-B:y", ["X|08:00|10:00"]), {
+    "A-B:y": ["X|08:00|10:00"],
+  });
+});

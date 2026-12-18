@@ -23,6 +23,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 node tools/run-all-tests.js                 # 全部测试：Node 单测 + 浏览器测试页 + 语法检查
 node --test test/merge.test.js              # 单个 Node 测试文件
 node tools/run-browser-test.js test/pages/test-popup.html  # 单个浏览器测试页
+node tools/verify-real-extension.js         # 实机验证：真实 Edge 加载未打包扩展跑完整链路（离线夹具，不访问携程）
 node tools/serve-tests.js                   # 本地静态服务 http://127.0.0.1:8420，用于在浏览器里看测试页
 node tools/build-package.js                 # 生成 dist/flight-price-log-<version>.zip
 node tools/make-icons.js                    # 重新生成 icons/

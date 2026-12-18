@@ -20,6 +20,12 @@ function isCtripUrl(url) {
   return typeof url === "string" && url.indexOf(CTRIP_URL_PREFIX) === 0;
 }
 
+// 弹窗在极少数情况下会以扩展页标签打开，此时 sender.tab.url 是扩展自身地址，
+// 也应允许删除/清空/导入等用户操作；只拒绝普通网页来的消息。
+function isExtensionUrl(url) {
+  return typeof url === "string" && url.indexOf("chrome-extension://") === 0;
+}
+
 function errorMessage(error) {
   if (error && typeof error.message === "string") return error.message;
   return String(error);
@@ -215,9 +221,9 @@ chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     return false;
   }
 
-  // url 缺失时接受，避免因权限差异误拒。
+  // url 缺失时接受，避免因权限差异误拒；扩展自身页面与携程页面都放行。
   const tabUrl = sender.tab && sender.tab.url;
-  if (tabUrl && !isCtripUrl(tabUrl)) {
+  if (tabUrl && !isCtripUrl(tabUrl) && !isExtensionUrl(tabUrl)) {
     return false;
   }
 

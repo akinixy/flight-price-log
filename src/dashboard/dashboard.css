@@ -249,8 +249,125 @@ body.dashboard {
   box-shadow: 0 0 0 1px var(--accent) inset;
 }
 
-.date-card.is-best {
+.date-card-price.is-missing {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.pick-prompt-box {
+  margin-bottom: 8px;
+  padding: 9px 10px;
+  background: var(--surface-soft);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.pick-prompt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.date-card-picks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.date-card-pick {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.date-card-pick-no {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date-card-pick-price {
+  color: var(--accent-dark);
+  font-family: Georgia, "Times New Roman", var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-card-pick-price.is-missing,
+.is-missing {
+  color: var(--muted);
+}
+
+.date-card-meta .is-missing {
+  color: var(--danger);
+}
+
+.selected-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.selected-bar-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  font-size: 10.5px;
+  color: var(--accent-dark);
   background: #fbf1e3;
+  border: 1px solid #e6cfae;
+  border-radius: 999px;
+}
+
+.selected-chip-remove,
+.matrix-pick {
+  padding: 0 6px;
+  font: inherit;
+  font-size: 9.5px;
+  color: var(--muted);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+}
+
+.selected-chip-remove:hover,
+.matrix-pick:hover {
+  color: var(--accent-dark);
+  background: rgba(163, 77, 31, 0.08);
+}
+
+.matrix-pick.is-selected {
+  color: #fff8ee;
+  background: var(--accent);
+}
+
+.matrix-pick.is-selected:hover {
+  color: #fff8ee;
+  background: var(--accent-dark);
+}
+
+.matrix-table tr.is-selected-row td {
+  background: #fdf6ea;
+}
+
+.matrix-table tr.is-selected-row td:first-child {
+  box-shadow: 3px 0 0 var(--accent) inset;
 }
 
 .date-card-top {
@@ -280,18 +397,6 @@ body.dashboard {
   margin-top: 5px;
   color: var(--muted);
   font-size: 11px;
-}
-
-.best-badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 0 5px;
-  color: var(--accent-dark);
-  font-size: 9px;
-  font-weight: 600;
-  background: #fbf1e3;
-  border: 1px solid #e6cfae;
-  border-radius: 999px;
 }
 
 .trend-controls {
@@ -413,11 +518,6 @@ body.dashboard {
   text-align: right;
 }
 
-.data-table .best-cell {
-  color: var(--accent-dark);
-  font-weight: 600;
-}
-
 .matrix-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);
@@ -433,6 +533,11 @@ body.dashboard {
 }
 
 .matrix-sort-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.matrix-sort-note {
   color: var(--muted);
   font-size: 11px;
 }
@@ -462,6 +567,11 @@ body.dashboard {
   border-top: 0;
 }
 
+.matrix-table thead th.is-sorted {
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
 .matrix-table th:first-child,
 .matrix-table td:first-child {
   position: sticky;
@@ -487,6 +597,13 @@ body.dashboard {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.matrix-flight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .matrix-flight strong {
@@ -520,15 +637,23 @@ body.dashboard {
   color: var(--muted);
 }
 
-.data-table tr.is-best-row td {
-  background: #fbf1e3;
+.matrix-toggle {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 
-.matrix-more {
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 11px;
-  text-align: right;
+.matrix-toggle:hover {
+  color: var(--accent-dark);
+  border-color: var(--border-strong);
 }
 
 .dashboard-footer {

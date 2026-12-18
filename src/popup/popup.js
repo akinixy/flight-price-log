@@ -22,6 +22,8 @@
   // 「显示全部航班」的展开状态也按航线保存，重渲染后保持。
   var flightListExpanded = Object.create(null);
   var autoCollectEnabled = true;
+  // 合适航班按「出发地-目的地:舱位」保存在 ctripSettings.selectedFlights。
+  var selectedFlights = {};
 
   var pendingDeleteKey = null;
   var pendingDeleteButton = null;
@@ -61,59 +63,120 @@
     return route && Array.isArray(route.history) ? route.history : [];
   }
 
-  function historyMinPrice(route) {
-    var history = getHistory(route);
-    var min = null;
-    for (var i = 0; i < history.length; i += 1) {
-      var point = history[i];
-      if (!point || !isFiniteNumber(point.minPrice)) continue;
-      if (min === null || point.minPrice < min) min = point.minPrice;
-    }
-    if (min === null && route && route.latest && isFiniteNumber(route.latest.minPrice)) {
-      min = route.latest.minPrice;
-    }
-    return min;
-  }
-
   function getLatest(route) {
     return route && route.latest && typeof route.latest === "object"
       ? route.latest
       : {};
   }
 
-  function deltaText(route, latest) {
-    var history = getHistory(route);
-    if (history.length < 2) return "首次记录";
-    var previous = history[history.length - 2];
-    if (
-      !previous ||
-      !isFiniteNumber(previous.minPrice) ||
-      !isFiniteNumber(latest.minPrice)
-    ) {
-      return "";
-    }
-    return "较上次 " + CtripFormat.formatDelta(latest.minPrice, previous.minPrice);
-  }
-
-  function deltaClass(route, latest) {
-    var history = getHistory(route);
-    if (history.length < 2) return "delta-first";
-    var previous = history[history.length - 2];
-    if (
-      !previous ||
-      !isFiniteNumber(previous.minPrice) ||
-      !isFiniteNumber(latest.minPrice)
-    ) {
-      return "delta-flat";
-    }
-    if (latest.minPrice > previous.minPrice) return "delta-up";
-    if (latest.minPrice < previous.minPrice) return "delta-down";
-    return "delta-flat";
-  }
-
   function transfersLabel(transfers) {
     if (!isFiniteNumber(transfers)) return "—";
     return transfers === 0 ? "直飞" : transfers + "次中转";
+  }
+
+  // 与仪表盘的航线组键一致，合适航班才能在两处共用。
+  function selectionKey(route) {
+    if (!route || typeof route !== "object") return "";
+    return (
+      String(route.originCode || "") +
+      "-" +
+      String(route.destCode || "") +
+      ":" +
+      String(route.cabin || "")
+    );
+  }
+
+  function selectedIdentities(route) {
+    var list = selectedFlights[selectionKey(route)];
+    return Array.isArray(list) ? list : [];
+  }
+
+  function seriesLastTwoPrices(series) {
+    var list = series && Array.isArray(series.samples) ? series.samples : [];
+    var prices = [];
+    for (var i = 0; i < list.length; i += 1) {
+      var sample = list[i];
+      if (!Array.isArray(sample) || sample.length < 2) continue;
+      if (isFiniteNumber(sample[1])) prices.push(sample[1]);
+    }
+    return prices.slice(-2);
+  }
+
+  function pickedFlightRows(route) {
+    var latest = getLatest(route);
+    var flights = Array.isArray(latest.flights) ? latest.flights : [];
+    var history =
+      route && route.flightHistory && typeof route.flightHistory === "object"
+        ? route.flightHistory
+        : {};
+    var rows = [];
+    selectedIdentities(route).forEach(function (identity) {
+      var found = CtripFlight.findFlightByIdentity(flights, identity);
+      var series = history[identity];
+      var fallback = String(identity).split("|");
+      var base = found || series || {
+        no: fallback[0] || "",
+        departTime: fallback[1] || "",
+        arriveTime: fallback[2] || "",
+      };
+      var prices = seriesLastTwoPrices(series);
+      var price = found && isFiniteNumber(found.price)
+        ? found.price
+        : prices.length
+          ? prices[prices.length - 1]
+          : isFiniteNumber(series && series.latestPrice)
+            ? series.latestPrice
+            : null;
+      var delta = "";
+      var deltaClassName = "delta-first";
+      if (!found) {
+        // 价格位置已经显示「本次未出现」，这里不再重复。
+        delta = "";
+        deltaClassName = "delta-flat";
+      } else if (prices.length >= 2) {
+        delta = "较上次 " + CtripFormat.formatDelta(price, prices[0]);
+        deltaClassName =
+          price > prices[0]
+            ? "delta-up"
+            : price < prices[0]
+              ? "delta-down"
+              : "delta-flat";
+      } else if (prices.length === 1) {
+        delta = "首次记录";
+      }
+      rows.push({
+        identity: identity,
+        pickKey: selectionKey(route),
+        no: base.no || "",
+        airline: base.airline || "",
+        departTime: base.departTime || "",
+        arriveTime: base.arriveTime || "",
+        transfers: base.transfers,
+        price: price,
+        missing: !found,
+        delta: delta,
+        deltaClass: deltaClassName,
+      });
+    });
+    return rows;
+  }
+
+  function toggleSelected(pickKey, identity) {
+    if (!pickKey || !identity) return;
+    var list = Array.isArray(selectedFlights[pickKey])
+      ? selectedFlights[pickKey].slice()
+      : [];
+    var index = list.indexOf(identity);
+    if (index === -1) list.push(identity);
+    else list.splice(index, 1);
+
+    selectedFlights = CtripFlight.mergeSelectedFlights(
+      selectedFlights,
+      pickKey,
+      list
+    );
+    saveSettings({}, { groupKey: pickKey, list: list });
+    render(currentRoutes);
   }
 
   function safeText(value) {
@@ -339,12 +402,22 @@
     return row;
   }
 
-  async function saveSettings(patch) {
+  async function saveSettings(patch, selection) {
     try {
+      // 先读最新设置再合并，只按航线组写回本次改动的选择，避免覆盖另一页面刚做的其它组选择。
       var data = await chrome.storage.local.get(SETTINGS_KEY);
       var current = data && data[SETTINGS_KEY] ? data[SETTINGS_KEY] : {};
+      var next = Object.assign({}, current, patch);
+      if (selection && typeof selection.groupKey === "string") {
+        next.selectedFlights = CtripFlight.mergeSelectedFlights(
+          current.selectedFlights,
+          selection.groupKey,
+          selection.list
+        );
+        selectedFlights = next.selectedFlights;
+      }
       var payload = {};
-      payload[SETTINGS_KEY] = Object.assign({}, current, patch);
+      payload[SETTINGS_KEY] = next;
       await chrome.storage.local.set(payload);
     } catch (error) {
       showNotice(
@@ -387,13 +460,34 @@
     return view;
   }
 
-  function buildFlightRow(flight, isLowest) {
+  function buildFlightRow(flight, pickKey, isSelected) {
     var data = flight && typeof flight === "object" ? flight : {};
     var row = el("li", "flight-row");
+    var identity = CtripFlight.flightIdentity(data);
+    if (isSelected) row.classList.add("is-selected");
 
     var main = el("div", "flight-main");
-    main.appendChild(el("span", "flight-code", safeText(data.no)));
-    if (isLowest) main.appendChild(el("span", "flight-badge", "最低"));
+    var codeWrap = el("span", "flight-code-wrap");
+    codeWrap.appendChild(el("span", "flight-code", safeText(data.no)));
+    var pick = el(
+      "button",
+      "flight-pick" + (isSelected ? " is-selected" : ""),
+      isSelected ? "已选合适" : "设为合适"
+    );
+    pick.type = "button";
+    pick.setAttribute("data-action", "toggle-pick");
+    pick.setAttribute("data-pick-key", pickKey);
+    pick.setAttribute("data-pick-id", identity);
+    pick.setAttribute("aria-pressed", isSelected ? "true" : "false");
+    pick.setAttribute(
+      "aria-label",
+      (isSelected ? "取消合适航班：" : "设为合适航班：") + safeText(data.no)
+    );
+    pick.addEventListener("click", function () {
+      toggleSelected(pickKey, identity);
+    });
+    codeWrap.appendChild(pick);
+    main.appendChild(codeWrap);
     main.appendChild(
       el(
         "span",
@@ -425,7 +519,64 @@
     return row;
   }
 
-  function buildFlightTable(latest, storageKey) {
+  function buildSelectedFlights(rows) {
+    var list = el("ul", "selected-flight-list");
+    rows.forEach(function (item) {
+      var row = el("li", "selected-flight");
+      var main = el("div", "selected-flight-main");
+      var codeWrap = el("span", "flight-code-wrap");
+      codeWrap.appendChild(el("span", "flight-code", safeText(item.no)));
+      var unpick = el("button", "flight-pick is-selected", "取消");
+      unpick.type = "button";
+      unpick.setAttribute("data-action", "toggle-pick");
+      unpick.setAttribute("data-pick-key", item.pickKey);
+      unpick.setAttribute("data-pick-id", item.identity);
+      unpick.setAttribute("aria-pressed", "true");
+      unpick.setAttribute("aria-label", "取消合适航班：" + safeText(item.no));
+      unpick.addEventListener("click", function () {
+        toggleSelected(item.pickKey, item.identity);
+      });
+      codeWrap.appendChild(unpick);
+      main.appendChild(codeWrap);
+      main.appendChild(
+        el(
+          "span",
+          "flight-time",
+          safeText(item.departTime) + " → " + safeText(item.arriveTime)
+        )
+      );
+      row.appendChild(main);
+
+      var sub = el("div", "flight-sub");
+      var parts = [];
+      var airline = safeText(item.airline);
+      if (airline !== "—") parts.push(airline);
+      parts.push(transfersLabel(item.transfers));
+      parts.push(CtripFormat.formatDuration(item.departTime, item.arriveTime));
+      sub.appendChild(
+        el("span", "selected-flight-meta" + (item.missing ? " is-missing" : ""), parts.join(" · "))
+      );
+      var right = el("span", "flight-right");
+      if (item.delta) {
+        right.appendChild(
+          el("span", "delta " + item.deltaClass, item.delta)
+        );
+      }
+      right.appendChild(
+        el(
+          "span",
+          "flight-price" + (item.missing ? " is-missing" : ""),
+          item.missing ? "本次未出现" : formatPrice(item.price)
+        )
+      );
+      sub.appendChild(right);
+      row.appendChild(sub);
+      list.appendChild(row);
+    });
+    return list;
+  }
+
+  function buildFlightTable(latest, storageKey, pickKey) {
     var wrap = el("div", "flight-list-wrap");
     var list = el("ul", "flight-list");
 
@@ -446,14 +597,9 @@
     SORT_MODES.forEach(function (mode) {
       sortLabels[mode.key] = mode.label;
     });
-
-    var lowestPrice = null;
-    allFlights.forEach(function (flight) {
-      if (!isFiniteNumber(flight.price) || flight.price <= 0) return;
-      if (lowestPrice === null || flight.price < lowestPrice) {
-        lowestPrice = flight.price;
-      }
-    });
+    var chosen = Array.isArray(selectedFlights[pickKey])
+      ? selectedFlights[pickKey]
+      : [];
 
     function compareFlights(a, b) {
       var primary = 0;
@@ -499,11 +645,9 @@
       }
 
       visible.forEach(function (flight) {
+        var identity = CtripFlight.flightIdentity(flight);
         list.appendChild(
-          buildFlightRow(
-            flight,
-            lowestPrice !== null && flight.price === lowestPrice
-          )
+          buildFlightRow(flight, pickKey, chosen.indexOf(identity) !== -1)
         );
       });
     }
@@ -603,13 +747,13 @@
     return wrap;
   }
 
-  function buildDetails(latest, detailsId, storageKey, isExpanded) {
+  function buildDetails(latest, detailsId, storageKey, pickKey, isExpanded) {
     var details = el("div", "details");
     details.id = detailsId;
     details.hidden = !isExpanded;
 
     details.appendChild(el("div", "details-title", "航班明细"));
-    details.appendChild(buildFlightTable(latest, storageKey));
+    details.appendChild(buildFlightTable(latest, storageKey, pickKey));
     return details;
   }
 
@@ -618,6 +762,10 @@
     if (typeof route.key === "string") card.setAttribute("data-key", route.key);
 
     var latest = getLatest(route);
+    var pickKey = selectionKey(route);
+    var picked = pickedFlightRows(route);
+    var hasPicked = picked.length > 0;
+    if (hasPicked) card.classList.add("has-selected");
 
     var title = formatDateLabel(route.departDate);
     if (showCabin) {
@@ -630,31 +778,27 @@
     titleRow.appendChild(buildRequeryLink(route, title));
     head.appendChild(titleRow);
 
-    var priceRow = el("div", "price-row");
-    priceRow.appendChild(el("span", "current-price", formatPrice(latest.minPrice)));
-    priceRow.appendChild(
-      el("span", "delta " + deltaClass(route, latest), deltaText(route, latest))
+    if (hasPicked) {
+      head.appendChild(buildSelectedFlights(picked));
+    } else {
+      var prompt = el(
+        "p",
+        "pick-prompt",
+        "在「航班明细」里把合适的航班设为「合适」，这里会持续显示它的价格和变化。"
+      );
+      head.appendChild(prompt);
+    }
+    head.appendChild(
+      el("p", "last-seen", "最近记录 " + formatTimestamp(latest.t))
     );
-    head.appendChild(priceRow);
     card.appendChild(head);
 
-    var meta = el("div", "meta-row");
-    meta.appendChild(
-      el("span", "last-seen", "最近记录 " + formatTimestamp(latest.t))
-    );
-    meta.appendChild(
-      el(
-        "span",
-        "history-min",
-        "历史最低 " + formatPrice(historyMinPrice(route))
-      )
-    );
-    card.appendChild(meta);
-
     var actions = el("div", "card-actions");
-    var sparkline = el("span", "sparkline");
-    sparkline.appendChild(CtripChart.buildSparkline(getHistory(route)));
-    actions.appendChild(sparkline);
+    if (!hasPicked) {
+      var sparkline = el("span", "sparkline");
+      sparkline.appendChild(CtripChart.buildSparkline(getHistory(route)));
+      actions.appendChild(sparkline);
+    }
 
     var detailsId = "route-details-" + index;
     var isExpanded = !!expandedKeys[storageKey];
@@ -682,7 +826,7 @@
     actions.appendChild(deleteButton);
     card.appendChild(actions);
 
-    var details = buildDetails(latest, detailsId, storageKey, isExpanded);
+    var details = buildDetails(latest, detailsId, storageKey, pickKey, isExpanded);
     expandButton.addEventListener("click", function () {
       var willShow = details.hidden;
       details.hidden = !willShow;
@@ -820,6 +964,7 @@
   }
 
   // 重渲染会替换 DOM；记住稳定控件的焦点，渲染后放回去。
+  // 合适航班按钮可能同时出现在卡片顶部和明细行里，用「区域 + 行/卡片」限定到同一位置。
   function captureFocusSelector() {
     var active = document.activeElement;
     if (!active || !active.getAttribute) return null;
@@ -828,6 +973,26 @@
     if (setting) return '[data-setting="' + setting + '"]';
 
     var action = active.getAttribute("data-action");
+    if (action === "toggle-pick") {
+      var pickId = cssEscape(active.getAttribute("data-pick-id") || "");
+      var card = active.closest ? active.closest(".route-card") : null;
+      var cardKey = card ? cssEscape(card.getAttribute("data-key") || "") : "";
+      var prefix = cardKey ? '.route-card[data-key="' + cardKey + '"] ' : "";
+      if (active.closest && active.closest(".selected-flight")) {
+        return (
+          prefix +
+          '.selected-flight [data-action="toggle-pick"][data-pick-id="' +
+          pickId +
+          '"]'
+        );
+      }
+      return (
+        prefix +
+        '.flight-row [data-action="toggle-pick"][data-pick-id="' +
+        pickId +
+        '"]'
+      );
+    }
     if (
       action === "export" ||
       action === "import" ||
@@ -838,6 +1003,13 @@
       return '[data-action="' + action + '"]';
     }
     return null;
+  }
+
+  function cssEscape(value) {
+    if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") {
+      return CSS.escape(value);
+    }
+    return String(value).replace(/["\\]/g, "\\$&");
   }
 
   function restoreFocus(selector) {
@@ -983,6 +1155,9 @@
         var next = changes[SETTINGS_KEY].newValue || {};
         settingsFromChange = next;
         autoCollectEnabled = next.autoCollect !== false;
+        selectedFlights = CtripFlight.normalizeSelectedFlights(
+          next.selectedFlights
+        );
         if (initialized) render(currentRoutes);
       }
     });
@@ -990,6 +1165,9 @@
     var data = await chrome.storage.local.get([ROUTES_KEY, SETTINGS_KEY]);
     var settings = settingsFromChange || (data && data[SETTINGS_KEY]) || {};
     autoCollectEnabled = settings.autoCollect !== false;
+    selectedFlights = CtripFlight.normalizeSelectedFlights(
+      settings.selectedFlights
+    );
 
     initialized = true;
     render(
