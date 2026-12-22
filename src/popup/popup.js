@@ -286,7 +286,7 @@
   }
 
   function buildDashboardLink() {
-    var link = el("a", "button header-action", "打开完整面板");
+    var link = el("a", "button header-action", "打开仪表台");
     link.setAttribute("href", "../dashboard/dashboard.html");
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener noreferrer");
@@ -334,7 +334,7 @@
       typeof route.url === "string" && route.url.indexOf(CTRIP_URL) === 0
         ? route.url
         : CTRIP_URL;
-    var link = el("a", "requery-link", "再查一次");
+    var link = el("a", "button requery-link", "再查一次");
     link.setAttribute("href", url);
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener noreferrer");
@@ -668,7 +668,7 @@
     var isExpanded = !!expandedKeys[storageKey];
     var expandButton = el(
       "button",
-      "button button-expand",
+      "button",
       isExpanded ? "收起详情" : "展开详情"
     );
     expandButton.setAttribute("type", "button");

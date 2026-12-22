@@ -472,6 +472,9 @@ async function main() {
       pickButtons: document.querySelectorAll('.matrix-pick').length,
       dateCards: document.querySelectorAll('.date-card').length,
       dateCardPicks: document.querySelectorAll('.date-card-pick').length,
+      trendRows: document.querySelectorAll('.trend-flight-row').length,
+      trendFilter: !!document.querySelector('.trend-picker-filter'),
+      trendActive: document.querySelectorAll('.trend-flight-row.is-active').length,
       hint: document.getElementById('dateHint')?.textContent.trim(),
       bestBadges: document.querySelectorAll('.best-badge, .date-card.is-best, tr.is-best-row, .best-cell').length
     }))()`);
@@ -482,6 +485,9 @@ async function main() {
         dashPicked.selectedRows === 1 &&
         dashPicked.dateCards === 1 &&
         dashPicked.dateCardPicks === 1 &&
+        dashPicked.trendRows >= 1 &&
+        dashPicked.trendFilter === true &&
+        dashPicked.trendActive === 1 &&
         dashPicked.bestBadges === 0 &&
         /已关注 1 班航班/.test(dashPicked.hint || ""),
       JSON.stringify(dashPicked)

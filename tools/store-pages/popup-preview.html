@@ -132,7 +132,7 @@
   var attempts = 0;
 
   function expandFirstRoute() {
-    var button = document.querySelector(".route-card .button-expand");
+    var button = document.querySelector('.route-card [data-action="expand"]');
     if (button) {
       if (button.getAttribute("aria-expanded") === "false") {
         button.click();

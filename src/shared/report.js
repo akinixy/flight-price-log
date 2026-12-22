@@ -242,9 +242,9 @@
         escapeHtml(generated) +
         " · 数据范围：" +
         overview.routeCount +
-        " 条航线 · " +
+        " 条价格记录 · " +
         overview.groupCount +
-        " 个城市对 · " +
+        " 个航线组 · " +
         overview.flightCount +
         " 个航班序列 · " +
         overview.sampleCount +
@@ -256,8 +256,8 @@
 
   function renderStats(overview, nowDate) {
     var cards = [
-      ["航线", String(overview.routeCount), "有价格记录的日期"],
-      ["城市对", String(overview.groupCount), "按出发地/目的地/舱位分组"],
+      ["价格记录", String(overview.routeCount), "有价格记录的日期"],
+      ["航线组", String(overview.groupCount), "按出发地/目的地/舱位分组"],
       ["追踪航班", String(overview.flightCount), "已形成价格序列的航班"],
       ["价格样本", String(overview.sampleCount), "每班最多 240 个点"],
       [

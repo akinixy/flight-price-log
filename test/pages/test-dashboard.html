@@ -21,13 +21,11 @@
     <section id="summary" class="summary-grid"></section>
     <section class="panel filter-panel">
       <label class="filter-field"><span>航线组</span><select id="groupSelect"></select></label>
-      <div id="dateChips" class="date-chips"></div>
     </section>
     <div class="dashboard-grid">
       <section class="panel date-panel"><div class="panel-heading"><h2>日期对比</h2><span id="dateHint" class="panel-hint"></span></div><div id="dateOverview"></div></section>
       <section class="panel trend-panel"><div class="panel-heading"><h2>单航班趋势</h2></div><div id="trendBody"></div></section>
       <section class="panel matrix-panel"><div class="panel-heading"><h2>航班 × 日期</h2></div><div id="matrix"></div></section>
-      <section class="panel compare-panel"><div class="panel-heading"><h2>日期明细</h2></div><div id="comparison"></div></section>
     </div>
   </main>
 </div>
@@ -219,9 +217,19 @@
 
     var cards = document.querySelectorAll(".summary-card");
     check("统计卡 6 张", cards.length === 6);
+    check(
+      "统计概览使用「价格记录」「航线组」标签",
+      text(cards[0].querySelector(".summary-label")) === "价格记录" &&
+        text(cards[1].querySelector(".summary-label")) === "航线组"
+    );
     var groupOptions = document.querySelectorAll("#groupSelect option");
     check("航线组选项 4 个", groupOptions.length === 4);
-    check("日期芯片 3 个", document.querySelectorAll(".date-chip").length === 3);
+    check(
+      "筛选栏不再放日期芯片",
+      !document.getElementById("dateChips") &&
+        !document.querySelector(".date-chip") &&
+        !document.querySelector(".filter-panel .date-chips")
+    );
     check("日期卡 3 个", document.querySelectorAll(".date-card").length === 3);
     check(
       "日期卡不再标最低价徽章",
@@ -237,13 +245,14 @@
         !!document.querySelector(".pick-prompt-box")
     );
     check(
-      "没有关注航班时日期明细不按最低价高亮",
-      document.querySelectorAll("#comparison tr.is-best-row").length === 0
+      "没有关注航班时日期对比不显示最低价高亮",
+      document.querySelectorAll(".date-card.is-best").length === 0
     );
     check(
-      "没有关注航班时日期明细列不再以最低价为核心",
-      text(document.querySelector("#comparison thead")).indexOf("最低航班") === -1 &&
-        text(document.querySelector("#comparison thead")).indexOf("当前价") !== -1
+      "仪表台不再包含日期明细面板",
+      !document.querySelector(".compare-panel") &&
+        !document.getElementById("comparison") &&
+        text(document.querySelector(".dashboard-main")).indexOf("日期明细") === -1
     );
     check(
       "没有关注航班时矩阵行没有关注高亮",
@@ -251,13 +260,95 @@
     );
     check("矩阵存在", !!document.querySelector(".matrix-table"));
     check("趋势图 SVG 存在", !!document.querySelector(".trend-chart svg"));
-    var trendSelect = document.querySelector("#trendBody select");
+    var trendRows = document.querySelectorAll(".trend-flight-row");
+    var trendGroups = document.querySelectorAll(".trend-date-group");
+    check(
+      "趋势区按日期分组列出全部航班",
+      trendRows.length === 4 &&
+        trendGroups.length === 3 &&
+        !!document.querySelector(".trend-flight-list") &&
+        !!document.querySelector(".trend-picker-filter") &&
+        text(document.querySelector(".trend-date-group-current")).indexOf("当前日期") !== -1
+    );
+    check(
+      "趋势日期分组标题显示日期",
+      text(trendGroups[0].querySelector(".trend-date-group-label")).indexOf("11月18日") !== -1 &&
+        text(trendGroups[1].querySelector(".trend-date-group-label")).indexOf("11月19日") !== -1 &&
+        text(trendGroups[2].querySelector(".trend-date-group-label")).indexOf("11月20日") !== -1
+    );
+    var activeTrendRow = document.querySelector(".trend-flight-row.is-active");
     check(
       "未关注航班时趋势默认按起飞时间选第一班",
-      !!trendSelect &&
-        !!trendSelect.options[trendSelect.selectedIndex] &&
-        trendSelect.options[trendSelect.selectedIndex].textContent.indexOf("MU5101") !== -1
+      !!activeTrendRow &&
+        text(activeTrendRow).indexOf("MU5101") !== -1 &&
+        activeTrendRow.getAttribute("data-series-date") === "2026-11-18"
     );
+    check(
+      "趋势选择器不再使用原生 select",
+      !document.querySelector("#trendBody select")
+    );
+    check(
+      "可点击航班列表切换趋势航班",
+      (function () {
+        if (trendRows.length < 2) return false;
+        trendRows[1].click();
+        var switchedRow = document.querySelector(".trend-flight-row.is-active");
+        var switched =
+          !!switchedRow &&
+          text(switchedRow).indexOf("CA1832") !== -1 &&
+          !!document.querySelector(".trend-chart svg");
+        var back = document.querySelector(
+          '.trend-flight-row[data-series-id="MU5101|07:00|09:15"][data-series-date="2026-11-18"]'
+        );
+        if (back) back.click();
+        var returnedRow = document.querySelector(".trend-flight-row.is-active");
+        return switched &&
+          !!returnedRow &&
+          text(returnedRow).indexOf("MU5101") !== -1;
+      })()
+    );
+    check(
+      "点击其他日期的航班会同步切换日期与趋势",
+      (function () {
+        var otherDateRow = document.querySelector(
+          '.trend-flight-row[data-series-date="2026-11-19"]'
+        );
+        if (!otherDateRow) return false;
+        otherDateRow.click();
+        var activeCard = document.querySelector(".date-card.is-active");
+        var activeRow = document.querySelector(".trend-flight-row.is-active");
+        var ok =
+          !!activeCard &&
+          activeCard.getAttribute("data-card-date") === "2026-11-19" &&
+          !!activeRow &&
+          activeRow.getAttribute("data-series-date") === "2026-11-19" &&
+          !!document.querySelector(".trend-chart svg");
+        var backRow = document.querySelector(
+          '.trend-flight-row[data-series-date="2026-11-18"]'
+        );
+        if (backRow) backRow.click();
+        return ok;
+      })()
+    );
+    var trendFilter = document.querySelector(".trend-picker-filter");
+    if (trendFilter) {
+      trendFilter.value = "CA1832";
+      trendFilter.dispatchEvent(new Event("input"));
+      check(
+        "筛选输入框按航班号过滤列表并保留日期分组",
+        document.querySelectorAll(".trend-flight-row").length === 1 &&
+          document.querySelectorAll(".trend-date-group").length === 1 &&
+          text(document.querySelector(".trend-flight-row")).indexOf("CA1832") !== -1
+      );
+      trendFilter.value = "";
+      trendFilter.dispatchEvent(new Event("input"));
+      check(
+        "清空筛选后恢复全部航班",
+        document.querySelectorAll(".trend-flight-row").length === 4
+      );
+    } else {
+      check("筛选输入框按航班号过滤列表并保留日期分组", false);
+    }
     check("历史表存在", !!document.querySelector(".trend-chart + .table-wrap"));
     check(
       "导出报告按钮可用",
@@ -282,11 +373,13 @@
     check("报告包含当前价格", reportHtml.indexOf("¥650") !== -1);
     check("报告包含非官方声明", reportHtml.indexOf("非官方工具") !== -1);
 
-    var firstChip = document.querySelector(".date-chip");
-    if (firstChip) {
-      firstChip.click();
+    var firstDateCard = document.querySelector(".date-card");
+    if (firstDateCard) {
+      firstDateCard.click();
       await nextTick();
-      check("日期切换后仍显示趋势", !!document.querySelector(".trend-chart svg"));
+      check("点击日期卡切换后仍显示趋势", !!document.querySelector(".trend-chart svg"));
+    } else {
+      check("点击日期卡切换后仍显示趋势", false);
     }
 
     document.getElementById("groupSelect").value =
@@ -367,9 +460,9 @@
     }
 
     // 切换到第二天：价格按 12月2日 那一列排序，缺价的 MU3001 排在最后。
-    var secondChip = document.querySelector('.date-chip[data-chip-date="2026-12-02"]');
-    if (secondChip && priceButton) {
-      secondChip.click();
+    var secondDateCard = document.querySelector('.date-card[data-card-date="2026-12-02"]');
+    if (secondDateCard && priceButton) {
+      secondDateCard.click();
       await nextTick();
       priceButton.click();
       await nextTick();
@@ -390,7 +483,7 @@
       );
 
       // 点矩阵列头也能按该列排序：当前是 12月2日 价格降序，点 12月1日 列头 →
-      // 选中日期切到 12月1日，仍按价格降序（方向与点日期 chip 一致）。
+      // 选中日期切到 12月1日，仍按价格降序（方向与点日期卡一致）。
       var dateHeads = document.querySelectorAll(".matrix-table thead th[data-matrix-date]");
       check(
         "所有日期列头都可点击",
@@ -484,7 +577,7 @@
       }
     }
 
-    // 关注航班：在矩阵里手动关注一班，日期卡、日期明细、趋势和矩阵高亮都围绕它。
+    // 关注航班：在矩阵里手动关注一班，日期卡、趋势和矩阵高亮都围绕它。
     document.getElementById("groupSelect").value = "SHA-PEK:y_s_c_f";
     document.getElementById("groupSelect").dispatchEvent(new Event("change"));
     await nextTick();
@@ -525,20 +618,15 @@
         document.querySelectorAll(".date-card-picks").length === 3 &&
           document.querySelectorAll(".date-card-price").length === 0
       );
-      check(
-        "日期明细表头改为关注航班列",
-        text(document.querySelector("#comparison thead")).indexOf("合计") !== -1 &&
-          text(document.querySelector("#comparison thead")).indexOf("MU5101") !== -1
-      );
-      check(
-        "日期明细没有最低价高亮行",
-        document.querySelectorAll("#comparison tr.is-best-row").length === 0
-      );
-      var pickedTrendSelect = document.querySelector("#trendBody select");
+      var pickedTrendRow = document.querySelector(".trend-flight-row.is-active");
       check(
         "趋势默认显示已关注的航班",
-        !!pickedTrendSelect &&
-          pickedTrendSelect.options[pickedTrendSelect.selectedIndex].textContent.indexOf("MU5101") !== -1
+        !!pickedTrendRow && text(pickedTrendRow).indexOf("MU5101") !== -1
+      );
+      check(
+        "趋势列表标出已关注航班",
+        !!document.querySelector(".trend-flight-picked") &&
+          text(document.querySelector(".trend-flight-picked")) === "已关注"
       );
       var unpickChip = document.querySelector(".selected-chip-remove");
       check("关注航班条可取消", !!unpickChip);

@@ -572,7 +572,7 @@
         );
       }
 
-      // 3b. 有记录时头部也提供携程入口，并与完整面板、清空全部数据并列。
+      // 3b. 有记录时头部也提供携程入口，并与打开仪表台、清空全部数据并列。
       var headerLink = document.querySelector('.popup-header [data-action="open-ctrip"]');
       check("有记录时头部存在携程入口", !!headerLink);
       check(
@@ -616,15 +616,34 @@
       var dashboardLink = document.querySelector(
         '[data-action="open-dashboard"]'
       );
-      check("存在完整面板入口", !!dashboardLink);
+      check("存在仪表台入口", !!dashboardLink);
       check(
-        "完整面板链接指向 dashboard",
+        "仪表台入口文案为「打开仪表台」",
+        !!dashboardLink && textOf(dashboardLink) === "打开仪表台"
+      );
+      check(
+        "仪表台链接指向 dashboard",
         !!dashboardLink &&
           dashboardLink.getAttribute("href").indexOf("dashboard/dashboard.html") !== -1
       );
+      check(
+        "头部三个入口样式统一",
+        !!headerLink &&
+          !!dashboardLink &&
+          headerLink.classList.contains("button") &&
+          dashboardLink.classList.contains("button") &&
+          !!document.querySelector('.header-actions [data-action="clear"].button')
+      );
+      check(
+        "卡片标题行三个操作样式统一",
+        !!document.querySelector(".route-title-actions .requery-link.button") &&
+          !!document.querySelector('.route-title-actions [data-action="expand"].button') &&
+          !!document.querySelector('.route-title-actions [data-action="delete"].button') &&
+          !document.querySelector(".button-expand")
+      );
       var headerActions = document.querySelector(".popup-header .header-actions");
       check(
-        "头部入口并列显示前往携程、完整面板、清空全部数据",
+        "头部入口并列显示前往携程、打开仪表台、清空全部数据",
         !!headerActions &&
           !!headerActions.querySelector('[data-action="open-ctrip"]') &&
           !!headerActions.querySelector('[data-action="open-dashboard"]') &&

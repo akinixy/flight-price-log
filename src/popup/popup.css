@@ -86,9 +86,14 @@ body {
 }
 
 .header-action {
-  flex: 1;
-  padding: 4px 8px;
-  font-size: 10.5px;
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 11px;
+  line-height: 1.2;
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
@@ -190,25 +195,25 @@ body {
 }
 
 .route-title-actions .button {
+  flex: none;
   padding: 3px 9px;
   font-size: 10.5px;
+  line-height: 1.2;
+}
+
+.route-title-actions .button[aria-expanded="true"] {
+  background: var(--surface-soft);
+  border-color: var(--border-strong);
+}
+
+.route-title-actions .button[aria-expanded="true"]:hover {
+  color: var(--accent-dark);
+  border-color: var(--accent);
 }
 
 .requery-link {
   flex: none;
-  padding: 2px 8px;
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--accent-dark);
   text-decoration: none;
-  background: #fbf1e3;
-  border: 1px solid #e6cfae;
-  border-radius: 999px;
-}
-
-.requery-link:hover {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 
 .pick-prompt {
@@ -333,18 +338,6 @@ body {
   color: var(--accent-dark);
   background: var(--surface-soft);
   border-color: var(--border-strong);
-}
-
-.button-expand {
-  color: var(--surface);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.button-expand:hover {
-  color: #fff8ee;
-  background: var(--accent-dark);
-  border-color: var(--accent-dark);
 }
 
 .button-danger {
