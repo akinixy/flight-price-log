@@ -31,7 +31,7 @@
 ## 测试与文档
 
 - Node 测试在 `test/*.test.js`，浏览器测试页在 `test/pages/`；改数据形状或备份格式时同步更新对应测试。
-- 改弹窗或仪表盘结构时同步 `test/pages/test-popup.html`、`test/pages/test-dashboard.html`。
+- 改弹窗或仪表台结构时同步 `test/pages/test-popup.html`、`test/pages/test-dashboard.html`。
 - 面向用户的改动请更新 `CHANGELOG.md` 的「未发布」条目。
 
 更多架构与发布说明见 [CLAUDE.md](CLAUDE.md) 与 [README.md](README.md)。
