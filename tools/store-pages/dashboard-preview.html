@@ -15,6 +15,10 @@
       <p class="dashboard-subtitle">按具体航班查看历史价格，关注航班后对比它在不同日期的价格。所有数据只保存在本机。</p>
     </div>
     <div class="dashboard-actions">
+      <button id="exportReportButton" class="button" type="button" disabled>导出报告</button>
+      <button id="exportDataButton" class="button" type="button" data-action="export">导出数据</button>
+      <button id="importDataButton" class="button" type="button" data-action="import">导入数据</button>
+      <input id="importDataFile" class="import-input" type="file" accept="application/json,.json" data-action="import-file" hidden>
       <button id="refreshButton" class="button" type="button">刷新</button>
       <a class="button" href="https://flights.ctrip.com/" target="_blank" rel="noopener noreferrer">前往携程</a>
     </div>
@@ -132,12 +136,17 @@
     },
     onChanged: { addListener: function () {} }
   };
+  window.chrome.runtime = {
+    sendMessage: async function () { return { ok: true }; }
+  };
 })();
 </script>
 <script src="../../src/shared/format.js"></script>
 <script src="../../src/shared/flight.js"></script>
+<script src="../../src/shared/backup.js"></script>
 <script src="../../src/popup/chart.js"></script>
 <script src="../../src/shared/model.js"></script>
+<script src="../../src/shared/report.js"></script>
 <script src="../../src/dashboard/dashboard.js"></script>
 </body>
 </html>

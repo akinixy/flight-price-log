@@ -367,7 +367,6 @@
 
 <script src="../../src/shared/format.js"></script>
 <script src="../../src/shared/flight.js"></script>
-<script src="../../src/shared/backup.js"></script>
 <script src="../../src/popup/chart.js"></script>
 <script src="../../src/popup/popup.js"></script>
 <script>
@@ -490,6 +489,44 @@
         !!requeryLinks[0] &&
           requeryLinks[0].getAttribute("target") === "_blank"
       );
+
+      // 2a. 展开详情与删除按钮位于卡片标题行旁边，与再查一次并列。
+      var titleExpandButtons = document.querySelectorAll(
+        ".route-card .route-title-row [data-action=\"expand\"]"
+      );
+      var titleDeleteButtons = document.querySelectorAll(
+        ".route-card .route-title-row [data-action=\"delete\"]"
+      );
+      check("每张卡片的标题行都包含展开详情按钮", titleExpandButtons.length === 4);
+      check("每张卡片的标题行都包含删除按钮", titleDeleteButtons.length === 4);
+      var titleActionMismatch = Array.prototype.some.call(cards, function (card) {
+        var titleRow = card.querySelector(".route-title-row");
+        if (!titleRow) return true;
+        return !titleRow.contains(card.querySelector('[data-action="expand"]')) ||
+          !titleRow.contains(card.querySelector('[data-action="delete"]')) ||
+          !titleRow.contains(card.querySelector(".requery-link"));
+      });
+      check("展开详情、删除与再查一次同处标题行", !titleActionMismatch);
+      check(
+        "卡片底部操作区不再放展开与删除按钮",
+        Array.prototype.every.call(
+          document.querySelectorAll(".route-card .card-actions"),
+          function (area) {
+            return !area.querySelector('[data-action="expand"]') &&
+              !area.querySelector('[data-action="delete"]');
+          }
+        )
+      );
+      check(
+        "卡片底部操作区只保留迷你趋势线",
+        Array.prototype.every.call(
+          document.querySelectorAll(".route-card .card-actions"),
+          function (area) {
+            return !!area.querySelector(".sparkline") &&
+              area.children.length === 1;
+          }
+        )
+      );
       // 2b. 卡片不再以最低价为核心展示：没有关注航班时只提示去关注航班的入口。
       check(
         "未关注航班时卡片没有当前最低价大字",
@@ -535,8 +572,8 @@
         );
       }
 
-      // 3b. 有记录时头部也提供携程入口。
-      var headerLink = document.querySelector(".popup-header .header-link");
+      // 3b. 有记录时头部也提供携程入口，并与完整面板、清空全部数据并列。
+      var headerLink = document.querySelector('.popup-header [data-action="open-ctrip"]');
       check("有记录时头部存在携程入口", !!headerLink);
       check(
         "头部携程入口指向携程首页",
@@ -545,7 +582,7 @@
       );
       check(
         "头部携程入口文案",
-        !!headerLink && textOf(headerLink) === "前往携程航班列表"
+        !!headerLink && textOf(headerLink) === "前往携程"
       );
 
       // 3c. 航线排序已移除，自动采集开关保留。
@@ -573,12 +610,9 @@
         await nextTick();
       }
 
-      var exportButton = document.querySelector('[data-action="export"]');
-      var importButton = document.querySelector('[data-action="import"]');
-      var importInput = document.querySelector('[data-action="import-file"]');
-      check("存在导出按钮", !!exportButton);
-      check("存在导入按钮", !!importButton);
-      check("存在导入文件输入", !!importInput);
+      check("弹窗不再提供导出按钮", !document.querySelector('[data-action="export"]'));
+      check("弹窗不再提供导入按钮", !document.querySelector('[data-action="import"]'));
+      check("弹窗不再提供导入文件输入", !document.querySelector('[data-action="import-file"]'));
       var dashboardLink = document.querySelector(
         '[data-action="open-dashboard"]'
       );
@@ -587,6 +621,19 @@
         "完整面板链接指向 dashboard",
         !!dashboardLink &&
           dashboardLink.getAttribute("href").indexOf("dashboard/dashboard.html") !== -1
+      );
+      var headerActions = document.querySelector(".popup-header .header-actions");
+      check(
+        "头部入口并列显示前往携程、完整面板、清空全部数据",
+        !!headerActions &&
+          !!headerActions.querySelector('[data-action="open-ctrip"]') &&
+          !!headerActions.querySelector('[data-action="open-dashboard"]') &&
+          !!headerActions.querySelector('[data-action="clear"]')
+      );
+      check(
+        "清空全部数据位于列表上方（头部），不在底部操作区",
+        !document.querySelector(".bottom-actions") &&
+          !!document.querySelector('.popup-header [data-action="clear"]')
       );
 
       // 4. 展开明细。
@@ -1029,9 +1076,12 @@
         var emptyState = document.querySelector(".empty-state");
         check("清空后显示空状态", !!emptyState);
         check(
-          "清空后只保留头部携程入口",
-          document.querySelectorAll(".header-link").length === 1 &&
-            !document.querySelector(".empty-link")
+          "清空后头部仍保留前往携程入口",
+          !!document.querySelector('.popup-header [data-action="open-ctrip"]')
+        );
+        check(
+          "清空后不再显示清空全部数据按钮",
+          !document.querySelector('[data-action="clear"]')
         );
         check(
           "清空时写入清空时间",

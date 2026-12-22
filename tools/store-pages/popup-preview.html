@@ -114,12 +114,16 @@
       addListener: function () {}
     }
   };
+  window.chrome.runtime = {
+    sendMessage: async function () {
+      return { ok: true };
+    }
+  };
 })();
 </script>
 
 <script src="../../src/shared/format.js"></script>
 <script src="../../src/shared/flight.js"></script>
-<script src="../../src/shared/backup.js"></script>
 <script src="../../src/popup/chart.js"></script>
 <script src="../../src/popup/popup.js"></script>
 <script>

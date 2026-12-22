@@ -15,7 +15,7 @@
 <div id="app" class="dashboard-app">
   <header class="dashboard-header">
     <div class="dashboard-heading"><p class="dashboard-eyebrow">航班价格记录簿</p><h1>价格总览</h1><p class="dashboard-subtitle">test</p></div>
-    <div class="dashboard-actions"><button id="exportReportButton" class="button" type="button">导出报告</button><button id="refreshButton" class="button" type="button">刷新</button></div>
+    <div class="dashboard-actions"><button id="exportReportButton" class="button" type="button">导出报告</button><button id="exportDataButton" class="button" type="button" data-action="export">导出数据</button><button id="importDataButton" class="button" type="button" data-action="import">导入数据</button><input id="importDataFile" class="import-input" type="file" accept="application/json,.json" data-action="import-file" hidden><button id="refreshButton" class="button" type="button">刷新</button></div>
   </header>
   <main class="dashboard-main">
     <section id="summary" class="summary-grid"></section>
@@ -174,6 +174,19 @@
     },
     onChanged: { addListener: function (fn) { changeListeners.push(fn); } }
   };
+  window.chrome.runtime = {
+    sendMessage: async function (message) {
+      if (!message || message.type !== "IMPORT_ROUTES") {
+        throw new Error("unsupported message");
+      }
+      var merged = window.CtripBackup.mergeRoutes(
+        store.ctripRoutes || {},
+        message.routes
+      );
+      store.ctripRoutes = merged;
+      return { ok: true, routes: merged, imported: Object.keys(message.routes).length };
+    }
+  };
   window.__testEmitChange = function (changes) {
     changeListeners.forEach(function (fn) { fn(changes, "local"); });
   };
@@ -182,6 +195,7 @@
 
 <script src="../../src/shared/format.js"></script>
 <script src="../../src/shared/flight.js"></script>
+<script src="../../src/shared/backup.js"></script>
 <script src="../../src/popup/chart.js"></script>
 <script src="../../src/shared/model.js"></script>
 <script src="../../src/shared/report.js"></script>
@@ -249,6 +263,12 @@
       "导出报告按钮可用",
       !!document.getElementById("exportReportButton") &&
         !document.getElementById("exportReportButton").disabled
+    );
+    check(
+      "仪表盘提供导出数据、导入数据按钮",
+      !!document.querySelector('.dashboard-actions [data-action="export"]') &&
+        !!document.querySelector('.dashboard-actions [data-action="import"]') &&
+        !!document.querySelector('.dashboard-actions [data-action="import-file"]')
     );
     check(
       "报告生成器可用",
@@ -555,6 +575,118 @@
         text(document.querySelector(".selected-bar")).indexOf("MU5101") !== -1 &&
         document.querySelectorAll(".matrix-table tr.is-selected-row").length === 1
     );
+
+    // 数据备份：导出数据生成 JSON 文件，导入数据经后台合并后刷新界面。
+    var exportedBlob = null;
+    var originalCreateObjectURL = URL.createObjectURL;
+    var originalRevokeObjectURL = URL.revokeObjectURL;
+    var originalClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = function (blob) {
+      exportedBlob = blob;
+      return "blob:test-export";
+    };
+    URL.revokeObjectURL = function () {};
+    HTMLAnchorElement.prototype.click = function () {};
+    var exportDataButton = document.querySelector('.dashboard-actions [data-action="export"]');
+    if (exportDataButton) {
+      exportDataButton.click();
+    }
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+    HTMLAnchorElement.prototype.click = originalClick;
+    if (exportedBlob) {
+      var exportedText = await exportedBlob.text();
+      var exportedPayload = JSON.parse(exportedText);
+      check(
+        "导出数据包含备份标记与全部航线",
+        exportedPayload.app === "flight-price-log" &&
+          exportedPayload.version === 2 &&
+          Object.keys(exportedPayload.routes || {}).length ===
+            Object.keys(window.__testStore.ctripRoutes).length
+      );
+    } else {
+      check("导出数据生成 JSON 文件", false);
+    }
+
+    var importedRoute = {
+      key: "oneway:SHA-CAN:2026-12-20:y",
+      flightWay: "oneway",
+      originCode: "SHA",
+      originName: "上海",
+      destCode: "CAN",
+      destName: "广州",
+      departDate: "2026-12-20",
+      cabin: "y",
+      currency: "CNY",
+      url: "https://flights.ctrip.com/online/list/oneway-sha-can?depdate=2026-12-20&cabin=y",
+      createdAt: 1700,
+      updatedAt: 1700,
+      latest: {
+        t: 1700,
+        minPrice: 620,
+        minFlightNo: "MU9001",
+        flights: [
+          {
+            no: "MU9001",
+            airline: "东方航空",
+            departTime: "09:00",
+            arriveTime: "11:30",
+            transfers: 0,
+            price: 620
+          }
+        ]
+      },
+      history: [{ t: 1700, minPrice: 620, minFlightNo: "MU9001" }]
+    };
+    var importInput = document.getElementById("importDataFile");
+    var importButton = document.getElementById("importDataButton");
+    var importFile = new File(
+      [
+        JSON.stringify({
+          app: "flight-price-log",
+          version: 2,
+          routes: { [importedRoute.key]: importedRoute }
+        })
+      ],
+      "backup.json",
+      { type: "application/json" }
+    );
+    if (importInput && importButton) {
+      var originalInputClick = importInput.click;
+      importInput.click = function () {};
+      importButton.click();
+      importInput.click = originalInputClick;
+      Object.defineProperty(importInput, "files", {
+        configurable: true,
+        value: [importFile]
+      });
+      importInput.dispatchEvent(new Event("change"));
+      var importStarted = Date.now();
+      while (
+        !window.__testStore.ctripRoutes[importedRoute.key] &&
+        Date.now() - importStarted < 3000
+      ) {
+        await nextTick();
+      }
+      check(
+        "导入数据经后台合并并写入存储",
+        !!window.__testStore.ctripRoutes[importedRoute.key]
+      );
+      check(
+        "导入后界面出现新航线组",
+        Array.prototype.some.call(
+          document.querySelectorAll("#groupSelect option"),
+          function (option) {
+            return option.textContent.indexOf("上海 → 广州") !== -1;
+          }
+        )
+      );
+      check(
+        "导入完成后显示提示",
+        !!document.querySelector(".dashboard-notice") &&
+          text(document.querySelector(".dashboard-notice")).indexOf("已导入 1 条航线") !== -1
+      );
+    }
 
     result.setAttribute("data-result", failures.length ? "fail" : "pass");
     result.textContent = failures.length

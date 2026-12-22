@@ -246,12 +246,20 @@
     return groups;
   }
 
-  function buildHeader() {
+  function buildHeader(hasData) {
     var header = el("header", "popup-header");
-    var title = el("h1", "popup-title", "航班价格记录簿");
-    header.appendChild(title);
-    // 通用入口放在头部常驻，有记录时不用滚到列表底部才能找到。
-    header.appendChild(buildCtripLink("header-link"));
+    header.appendChild(el("h1", "popup-title", "航班价格记录簿"));
+
+    // 常用入口并列放在头部常驻，有记录时不用滚到列表底部才能找到。
+    var actions = el("div", "header-actions");
+    var ctripLink = buildCtripLink("button header-action");
+    ctripLink.setAttribute("data-action", "open-ctrip");
+    actions.appendChild(ctripLink);
+    actions.appendChild(buildDashboardLink());
+    if (hasData) {
+      actions.appendChild(buildClearButton());
+    }
+    header.appendChild(actions);
     return header;
   }
 
@@ -277,129 +285,13 @@
     return row;
   }
 
-  function exportData() {
-    var payload = {
-      app: "flight-price-log",
-      version: 2,
-      exportedAt: Date.now(),
-      routes: currentRoutes,
-    };
-    var blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json",
-    });
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement("a");
-    link.href = url;
-    link.download =
-      "flight-prices-" + new Date().toISOString().slice(0, 10) + ".json";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () {
-      URL.revokeObjectURL(url);
-    }, 1000);
-  }
-
-  function handleImportFile(event) {
-    var file = event.target.files && event.target.files[0];
-    if (!file) return;
-
-    var reader = new FileReader();
-    reader.onload = function () {
-      var parsed;
-      try {
-        parsed = JSON.parse(String(reader.result));
-      } catch (error) {
-        showNotice("导入失败：备份文件不是有效的 JSON");
-        return;
-      }
-
-      var validated = CtripBackup.validateBackup(parsed);
-      if (!validated.ok) {
-        showNotice("导入失败：" + validated.error);
-        return;
-      }
-
-      // 合并交给后台队列执行，避免与快照写入交错覆盖。
-      chrome.runtime
-        .sendMessage({ type: "IMPORT_ROUTES", routes: validated.routes })
-        .then(function (response) {
-          if (!response || response.ok !== true) {
-            throw new Error(
-              response && response.error ? response.error : "导入失败"
-            );
-          }
-          render(response.routes || {});
-          var imported =
-            typeof response.imported === "number"
-              ? response.imported
-              : Object.keys(validated.routes).length;
-          var parts = ["已导入 " + imported + " 条航线"];
-          if (response.dropped) {
-            parts.push(
-              "另有 " + response.dropped + " 条因超过 100 条上限被淘汰"
-            );
-          }
-          if (response.compacted) {
-            parts.push("存储空间不足，已进一步压缩");
-          }
-          if (validated.skipped) {
-            parts.push("跳过 " + validated.skipped + " 条不完整的航线");
-          }
-          if (validated.skippedSeries) {
-            parts.push("跳过 " + validated.skippedSeries + " 条价格序列");
-          }
-          showNotice(parts.join("，"));
-        })
-        .catch(function (error) {
-          showNotice(
-            "导入失败：" +
-              (error && error.message ? error.message : "请稍后重试")
-          );
-        });
-    };
-    reader.onerror = function () {
-      showNotice("读取备份文件失败");
-    };
-    reader.readAsText(file);
-    event.target.value = "";
-  }
-
   function buildDashboardLink() {
-    var link = el("a", "button panel-button", "打开完整面板");
+    var link = el("a", "button header-action", "打开完整面板");
     link.setAttribute("href", "../dashboard/dashboard.html");
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener noreferrer");
     link.setAttribute("data-action", "open-dashboard");
     return link;
-  }
-
-  function buildDataActions() {
-    var row = el("div", "data-actions");
-
-    var exportButton = el("button", "button data-button", "导出数据");
-    exportButton.type = "button";
-    exportButton.setAttribute("data-action", "export");
-    exportButton.addEventListener("click", exportData);
-    row.appendChild(exportButton);
-
-    var importButton = el("button", "button data-button", "导入数据");
-    importButton.type = "button";
-    importButton.setAttribute("data-action", "import");
-    var fileInput = document.createElement("input");
-    fileInput.type = "file";
-    fileInput.accept = "application/json,.json";
-    fileInput.className = "import-input";
-    fileInput.setAttribute("data-action", "import-file");
-    fileInput.hidden = true;
-    fileInput.addEventListener("change", handleImportFile);
-    importButton.addEventListener("click", function () {
-      fileInput.click();
-    });
-    row.appendChild(importButton);
-    row.appendChild(fileInput);
-
-    return row;
   }
 
   async function saveSettings(patch, selection) {
@@ -427,9 +319,9 @@
     }
   }
 
-  // 空状态使用的携程入口链接。
+  // 头部使用的携程入口链接。
   function buildCtripLink(className) {
-    var link = el("a", className, "前往携程航班列表");
+    var link = el("a", className, "前往携程");
     link.setAttribute("href", CTRIP_URL);
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener noreferrer");
@@ -772,10 +664,37 @@
       title += " · " + CtripFormat.formatCabin(route.cabin || "");
     }
 
+    var detailsId = "route-details-" + index;
+    var isExpanded = !!expandedKeys[storageKey];
+    var expandButton = el(
+      "button",
+      "button button-expand",
+      isExpanded ? "收起详情" : "展开详情"
+    );
+    expandButton.setAttribute("type", "button");
+    expandButton.setAttribute("data-action", "expand");
+    expandButton.setAttribute(
+      "aria-expanded",
+      isExpanded ? "true" : "false"
+    );
+    expandButton.setAttribute("aria-controls", detailsId);
+
+    var deleteButton = el("button", "button button-danger", "删除");
+    deleteButton.setAttribute("type", "button");
+    deleteButton.setAttribute("data-action", "delete");
+    deleteButton.setAttribute("data-delete-key", storageKey);
+    deleteButton.addEventListener("click", function () {
+      handleDeleteClick(storageKey, deleteButton);
+    });
+
     var head = el("div", "route-head");
     var titleRow = el("div", "route-title-row");
     titleRow.appendChild(el("h3", "route-title", title));
-    titleRow.appendChild(buildRequeryLink(route, title));
+    var titleActions = el("div", "route-title-actions");
+    titleActions.appendChild(buildRequeryLink(route, title));
+    titleActions.appendChild(expandButton);
+    titleActions.appendChild(deleteButton);
+    titleRow.appendChild(titleActions);
     head.appendChild(titleRow);
 
     if (hasPicked) {
@@ -793,38 +712,13 @@
     );
     card.appendChild(head);
 
-    var actions = el("div", "card-actions");
     if (!hasPicked) {
+      var actions = el("div", "card-actions");
       var sparkline = el("span", "sparkline");
       sparkline.appendChild(CtripChart.buildSparkline(getHistory(route)));
       actions.appendChild(sparkline);
+      card.appendChild(actions);
     }
-
-    var detailsId = "route-details-" + index;
-    var isExpanded = !!expandedKeys[storageKey];
-    var expandButton = el(
-      "button",
-      "button button-expand",
-      isExpanded ? "收起详情" : "展开详情"
-    );
-    expandButton.setAttribute("type", "button");
-    expandButton.setAttribute("data-action", "expand");
-    expandButton.setAttribute(
-      "aria-expanded",
-      isExpanded ? "true" : "false"
-    );
-    expandButton.setAttribute("aria-controls", detailsId);
-    actions.appendChild(expandButton);
-
-    var deleteButton = el("button", "button button-danger", "删除");
-    deleteButton.setAttribute("type", "button");
-    deleteButton.setAttribute("data-action", "delete");
-    deleteButton.setAttribute("data-delete-key", storageKey);
-    deleteButton.addEventListener("click", function () {
-      handleDeleteClick(storageKey, deleteButton);
-    });
-    actions.appendChild(deleteButton);
-    card.appendChild(actions);
 
     var details = buildDetails(latest, detailsId, storageKey, pickKey, isExpanded);
     expandButton.addEventListener("click", function () {
@@ -840,15 +734,13 @@
   }
 
   function buildClearButton() {
-    var wrap = el("div", "bottom-actions");
-    var button = el("button", "button button-clear", "清空全部数据");
+    var button = el("button", "button header-action button-danger", "清空全部数据");
     button.setAttribute("type", "button");
     button.setAttribute("data-action", "clear");
     button.addEventListener("click", function () {
       handleClearClick(button);
     });
-    wrap.appendChild(button);
-    return wrap;
+    return button;
   }
 
   function resetDeleteConfirm() {
@@ -994,11 +886,9 @@
       );
     }
     if (
-      action === "export" ||
-      action === "import" ||
-      action === "import-file" ||
-      action === "clear" ||
-      action === "open-dashboard"
+      action === "open-ctrip" ||
+      action === "open-dashboard" ||
+      action === "clear"
     ) {
       return '[data-action="' + action + '"]';
     }
@@ -1047,9 +937,8 @@
     });
 
     app.textContent = "";
-    app.appendChild(buildHeader());
-
     var groups = buildRouteGroups(safeRoutes);
+    app.appendChild(buildHeader(groups.length !== 0));
 
     if (groups.length === 0) {
       app.appendChild(buildEmptyView());
@@ -1083,12 +972,6 @@
     }
 
     app.appendChild(buildSettings());
-    app.appendChild(buildDashboardLink());
-    app.appendChild(buildDataActions());
-    if (groups.length !== 0) {
-      app.appendChild(buildClearButton());
-    }
-
     app.appendChild(buildFooter());
     if (pendingDeleteKey) reapplyDeleteConfirm(app);
     // 采集期间会反复重渲染；恢复滚动位置，避免把正在浏览的用户拉回顶部。
@@ -1107,7 +990,8 @@
 
     var node = el("p", "notice", message);
     node.setAttribute("role", "status");
-    var anchor = app.querySelector(".data-actions");
+    var anchor =
+      app.querySelector(".settings-row") || app.querySelector(".popup-footer");
     app.insertBefore(node, anchor || null);
 
     if (noticeTimer !== null) clearTimeout(noticeTimer);
@@ -1125,7 +1009,7 @@
     resetClearConfirm();
 
     app.textContent = "";
-    app.appendChild(buildHeader());
+    app.appendChild(buildHeader(false));
 
     var panel = el("div", "error-state");
     panel.setAttribute("role", "alert");

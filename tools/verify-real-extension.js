@@ -382,6 +382,8 @@ async function main() {
       prompt: document.querySelectorAll('.pick-prompt').length,
       oldPrice: document.querySelectorAll('.current-price, .history-min, .flight-badge').length,
       pickButtons: document.querySelectorAll('.flight-pick').length,
+      headerActions: [...document.querySelectorAll('.popup-header .header-actions [data-action]')].map(e => e.getAttribute('data-action')),
+      clearInHeader: !!document.querySelector('.popup-header [data-action="clear"]'),
       body: document.querySelector('.route-card')?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200)
     }))()`);
     check(
@@ -389,7 +391,10 @@ async function main() {
       popupAfterCollect.cards === 1 &&
         popupAfterCollect.oldPrice === 0 &&
         popupAfterCollect.prompt === 1 &&
-        popupAfterCollect.pickButtons > 0,
+        popupAfterCollect.pickButtons > 0 &&
+        popupAfterCollect.clearInHeader === true &&
+        popupAfterCollect.headerActions.indexOf('open-ctrip') !== -1 &&
+        popupAfterCollect.headerActions.indexOf('open-dashboard') !== -1,
       JSON.stringify(popupAfterCollect)
     );
 
@@ -537,15 +542,69 @@ async function main() {
       "弹窗清空后卡片消失"
     );
     const afterClear = await popup.evaluate(
-      "chrome.storage.local.get(['ctripRoutes', 'ctripClearedAt']).then(d => ({ routes: Object.keys(d.ctripRoutes || {}).length, clearedAt: typeof d.ctripClearedAt === 'number' }))"
+      "chrome.storage.local.get(['ctripRoutes', 'ctripClearedAt']).then(d => ({ routes: Object.keys(d.ctripRoutes || {}).length, clearedAt: typeof d.ctripClearedAt === 'number', clearButtonGone: !document.querySelector('[data-action=\"clear\"]') }))"
     );
     check(
       "弹窗清空经真实 background 生效并写入 ctripClearedAt",
-      afterClear.routes === 0 && afterClear.clearedAt === true,
+      afterClear.routes === 0 && afterClear.clearedAt === true && afterClear.clearButtonGone === true,
       JSON.stringify(afterClear)
     );
 
+    // 10b. 仪表盘导出/导入数据走真实页面与后台队列
+    const dashboardBackup = await dashboard.evaluate(`(() => ({
+      hasExport: !!document.querySelector('.dashboard-actions [data-action="export"]'),
+      hasImport: !!document.querySelector('.dashboard-actions [data-action="import"]'),
+      hasImportFile: !!document.querySelector('.dashboard-actions [data-action="import-file"]')
+    }))()`);
+    check(
+      "仪表盘提供导出数据与导入数据入口",
+      dashboardBackup.hasExport && dashboardBackup.hasImport && dashboardBackup.hasImportFile,
+      JSON.stringify(dashboardBackup)
+    );
+    const importResult = await dashboard.evaluate(`(async () => {
+      const route = {
+        key: "oneway:SHA-CAN:2026-12-20:y",
+        flightWay: "oneway",
+        originCode: "SHA", originName: "上海",
+        destCode: "CAN", destName: "广州",
+        departDate: "2026-12-20", cabin: "y", currency: "CNY",
+        url: "https://flights.ctrip.com/online/list/oneway-sha-can?depdate=2026-12-20&cabin=y",
+        createdAt: 1700, updatedAt: 1700,
+        latest: {
+          t: 1700, minPrice: 620, minFlightNo: "MU9001",
+          flights: [{ no: "MU9001", airline: "东方航空", departTime: "09:00", arriveTime: "11:30", transfers: 0, price: 620 }]
+        },
+        history: [{ t: 1700, minPrice: 620, minFlightNo: "MU9001" }]
+      };
+      const input = document.getElementById('importDataFile');
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([JSON.stringify({ app: "flight-price-log", version: 2, routes: { [route.key]: route } })], 'backup.json', { type: 'application/json' }));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change'));
+      const start = Date.now();
+      while (Date.now() - start < 5000) {
+        const options = [...document.querySelectorAll('#groupSelect option')].map(o => o.textContent);
+        if (options.some(t => t.indexOf('上海 → 广州') !== -1)) break;
+        await new Promise(r => setTimeout(r, 100));
+      }
+      const data = await chrome.storage.local.get('ctripRoutes');
+      return {
+        stored: !!data.ctripRoutes[route.key],
+        hasGroup: [...document.querySelectorAll('#groupSelect option')].some(o => o.textContent.indexOf('上海 → 广州') !== -1),
+        notice: document.querySelector('.dashboard-notice')?.textContent.trim() || ''
+      };
+    })()`);
+    check(
+      "仪表盘导入数据经真实 background 合并并刷新界面",
+      importResult.stored && importResult.hasGroup && /已导入 1 条航线/.test(importResult.notice),
+      JSON.stringify(importResult)
+    );
+
     // 11. 内容脚本面对 whaleguard 拦截页应停止采集（不写数据）
+    // 先清掉第 10b 步导入的航线，确保下面的断言只检查拦截页本身不写数据。
+    await popup.evaluate(
+      "chrome.runtime.sendMessage({ type: 'CLEAR_ALL' }).then(r => r && r.ok)"
+    );
     const blockHtml =
       "<!DOCTYPE html><html><head><title>blocked</title></head><body><div>whaleguard block</div></body></html>";
     const blockTarget = await openTarget(debugPort, "about:blank");

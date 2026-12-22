@@ -21,6 +21,9 @@
     comparison: document.getElementById("comparison"),
     refreshButton: document.getElementById("refreshButton"),
     exportReportButton: document.getElementById("exportReportButton"),
+    exportDataButton: document.getElementById("exportDataButton"),
+    importDataButton: document.getElementById("importDataButton"),
+    importDataFile: document.getElementById("importDataFile"),
   };
 
   var routes = {};
@@ -1099,6 +1102,130 @@
 
   if (refs.exportReportButton) {
     refs.exportReportButton.addEventListener("click", exportReport);
+  }
+
+  // 数据备份从弹窗移到仪表盘：导出全部记录为 JSON，导入时由后台队列合并。
+  function exportData() {
+    var payload = {
+      app: "flight-price-log",
+      version: 2,
+      exportedAt: Date.now(),
+      routes: routes,
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download =
+      "flight-prices-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  function showNotice(message) {
+    var current = document.querySelector(".dashboard-notice");
+    if (current) current.remove();
+
+    var node = el("p", "dashboard-notice", message);
+    node.setAttribute("role", "status");
+    var anchor = document.querySelector(".dashboard-main");
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(node, anchor);
+    }
+    if (noticeTimer !== null) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function () {
+      noticeTimer = null;
+      if (node.parentNode) node.remove();
+    }, 6000);
+  }
+
+  var noticeTimer = null;
+
+  function reloadRoutes(nextRoutes) {
+    routes =
+      nextRoutes && typeof nextRoutes === "object" ? nextRoutes : {};
+    renderAll();
+  }
+
+  function handleImportFile(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed;
+      try {
+        parsed = JSON.parse(String(reader.result));
+      } catch (error) {
+        showNotice("导入失败：备份文件不是有效的 JSON");
+        return;
+      }
+
+      var validated = CtripBackup.validateBackup(parsed);
+      if (!validated.ok) {
+        showNotice("导入失败：" + validated.error);
+        return;
+      }
+
+      // 合并交给后台队列执行，避免与快照写入交错覆盖。
+      chrome.runtime
+        .sendMessage({ type: "IMPORT_ROUTES", routes: validated.routes })
+        .then(function (response) {
+          if (!response || response.ok !== true) {
+            throw new Error(
+              response && response.error ? response.error : "导入失败"
+            );
+          }
+          reloadRoutes(response.routes || {});
+          var imported =
+            typeof response.imported === "number"
+              ? response.imported
+              : Object.keys(validated.routes).length;
+          var parts = ["已导入 " + imported + " 条航线"];
+          if (response.dropped) {
+            parts.push(
+              "另有 " + response.dropped + " 条因超过 100 条上限被淘汰"
+            );
+          }
+          if (response.compacted) {
+            parts.push("存储空间不足，已进一步压缩");
+          }
+          if (validated.skipped) {
+            parts.push("跳过 " + validated.skipped + " 条不完整的航线");
+          }
+          if (validated.skippedSeries) {
+            parts.push("跳过 " + validated.skippedSeries + " 条价格序列");
+          }
+          showNotice(parts.join("，"));
+        })
+        .catch(function (error) {
+          showNotice(
+            "导入失败：" +
+              (error && error.message ? error.message : "请稍后重试")
+          );
+        });
+    };
+    reader.onerror = function () {
+      showNotice("读取备份文件失败");
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+  }
+
+  if (refs.exportDataButton) {
+    refs.exportDataButton.addEventListener("click", exportData);
+  }
+  if (refs.importDataButton && refs.importDataFile) {
+    refs.importDataButton.addEventListener("click", function () {
+      refs.importDataFile.click();
+    });
+    refs.importDataFile.addEventListener("change", handleImportFile);
   }
 
   refs.refreshButton.addEventListener("click", function () {

@@ -21,6 +21,30 @@
           <button id="exportReportButton" class="button" type="button" disabled>
             导出报告
           </button>
+          <button
+            id="exportDataButton"
+            class="button"
+            type="button"
+            data-action="export"
+          >
+            导出数据
+          </button>
+          <button
+            id="importDataButton"
+            class="button"
+            type="button"
+            data-action="import"
+          >
+            导入数据
+          </button>
+          <input
+            id="importDataFile"
+            class="import-input"
+            type="file"
+            accept="application/json,.json"
+            data-action="import-file"
+            hidden
+          />
           <button id="refreshButton" class="button" type="button">刷新</button>
           <a
             class="button"
@@ -82,6 +106,7 @@
 
     <script src="../shared/format.js"></script>
     <script src="../shared/flight.js"></script>
+    <script src="../shared/backup.js"></script>
     <script src="../popup/chart.js"></script>
     <script src="../shared/model.js"></script>
     <script src="../shared/report.js"></script>
